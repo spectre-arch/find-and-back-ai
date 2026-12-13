@@ -1,0 +1,12 @@
+# Python environment and caches (big, made by setup.command)
+ai/.venv/
+__pycache__/
+*.pyc
+
+# Your private test photos (keep the README)
+ai/test-photos/*
+!ai/test-photos/README.txt
+
+# macOS
+.DS_Store
+ai/test-results.txt

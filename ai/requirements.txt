@@ -1,0 +1,7 @@
+# Python packages for the Find and Back AI model (Part 6)
+torch>=2.6            # the maths engine that runs the AI (uses the Mac's graphics chip)
+transformers>=4.49    # Hugging Face library that downloads and runs SigLIP 2 (added in 4.49)
+pillow>=10            # opens photos
+pillow-heif>=0.16     # lets Pillow open iPhone HEIC photos
+sentencepiece>=0.2    # needed by SigLIP 2's text tokenizer
+protobuf>=4           # also needed by the tokenizer

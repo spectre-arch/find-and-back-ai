@@ -58,7 +58,7 @@ The site is being built part by part:
 - [x] **Part 3:** Map with current location, pin drop, place search with suggestions, lost-area radius and a "lost between" date range (Leaflet + OpenStreetMap, in `map.js`)
 - [x] **Part 4:** Save reports and photos (Supabase): photos shrunk to 1600 px and stripped of hidden GPS data, add-only database rules
 - [x] **Part 5:** User accounts: Google sign-in, sign-in required to report, "My reports" list, 10 reports a day limit, Edit profile (display name, photo or initial)
-- [ ] **Part 6:** Image embeddings with SigLIP 2 (Python)
+- [x] **Part 6:** Image embeddings with SigLIP 2 (Python, in `ai/`): tested 6 of 6 correct on real photos (same item ~0.86, different ~0.48)
 - [ ] **Part 7:** AI service connected to the site (FastAPI)
 - [ ] **Part 8:** Matching by category, distance, date and image similarity (pgvector)
 - [ ] **Part 9:** Owner verification, notifications, privacy blurring
@@ -67,6 +67,16 @@ The site is being built part by part:
 ## Tech stack
 
 HTML, CSS, JavaScript → Leaflet → Supabase (Postgres + pgvector) → Python FastAPI + SigLIP 2
+
+## The photo AI (Part 6)
+
+The `ai` folder turns photos and text into **embeddings** (lists of numbers that describe what's in them) using Google's **SigLIP 2** model, so photos of the same item can be matched.
+
+1. Double-click **`ai/setup.command`** (first time: right-click → Open). It creates a private Python environment, installs PyTorch and Transformers, and downloads the model (about 1–2 GB). Needs Python 3.10+.
+2. Put 2–3 photos each of a few items in **`ai/test-photos`**, named like `keys-1.jpg`, `keys-2.jpg`, `wallet-1.jpg`.
+3. Double-click **`ai/run-test.command`** to see how well the AI groups photos of the same item, and try a text search.
+
+From Terminal (inside `ai`, after `source .venv/bin/activate`): `python embed.py compare test-photos` or `python embed.py search test-photos "brown leather wallet"`.
 
 ## Map services
 
