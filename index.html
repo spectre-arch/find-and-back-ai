@@ -455,6 +455,9 @@
     .toggle-row { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 15px; }
     .toggle-row input { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--blue); }
     .dialog-buttons { display: flex; justify-content: flex-end; gap: 10px; }
+    .ai-status { display: inline-block; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; margin-left: 6px; }
+    .ai-status.done { background: rgba(47, 208, 143, 0.15); color: var(--found); }
+    .ai-status.waiting { background: rgba(255, 181, 71, 0.15); color: #ffb547; }
   </style>
 </head>
 
@@ -937,25 +940,25 @@
     })();
   </script>
 
-  <!-- Our own scripts end in ?v=6. When you change one of them, raise the
+  <!-- Our own scripts end in ?v=7. When you change one of them, raise the
        number (v=7, v=8...) so browsers download the new copy instead of
        using an old one from their cache. -->
 
   <!-- Part 3: Leaflet map library, then our map code -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="map.js?v=6"></script>
+  <script src="map.js?v=7"></script>
 
   <!-- Part 4: Supabase library, your project settings, then the saving code -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
           integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
-  <script src="config.js?v=6"></script>
-  <script src="save.js?v=6"></script>
+  <script src="config.js?v=7"></script>
+  <script src="save.js?v=7"></script>
   <!-- Part 5: Google sign-in and "My reports" -->
-  <script src="auth.js?v=6"></script>
+  <script src="auth.js?v=7"></script>
 
   <!-- Part 2: photo preview and form handling -->
-  <script src="form.js?v=6"></script>
+  <script src="form.js?v=7"></script>
 
 </body>
 </html>

@@ -1,0 +1,241 @@
+"""
+Find and Back AI – Part 7: the AI web service
+=====================================================================
+
+A small web server (FastAPI) that runs on your Mac next to the website.
+When someone saves a report, the website calls:
+
+    POST http://localhost:8001/reports/<report id>/embed
+    (with the person's sign-in token)
+
+and this service:
+  1. checks with Supabase that the person is really signed in,
+  2. loads the report and checks it belongs to them,
+  3. downloads its photo from the private photo storage,
+  4. makes a photo embedding and a text embedding (name + description)
+     with SigLIP 2 (the Embedder from embed.py, Part 6),
+  5. saves both in the database, ready for matching in Part 8.
+
+When it starts, it also catches up on any reports saved while it was off.
+
+Start it with start-ai.command (or: uvicorn server:app --port 8001).
+Settings come from ai/.env (see .env.example). The SECRET key lives only
+there: never in the website, never on GitHub.
+"""
+
+import asyncio
+import io
+import os
+import time
+import uuid
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+
+import httpx
+from dotenv import load_dotenv
+from fastapi import FastAPI, Header, HTTPException
+from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.cors import CORSMiddleware
+
+from embed import Embedder, MODEL_ID, open_photo
+
+# ---------------------------------------------------------------------
+# Settings (from ai/.env)
+# ---------------------------------------------------------------------
+load_dotenv(Path(__file__).with_name(".env"))
+
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
+SECRET_KEY = os.environ.get("SUPABASE_SECRET_KEY", "")
+ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "http://localhost:8000").split(",") if o.strip()]
+EMBEDDING_SIZE = 768          # must match the database columns (vector(768))
+PHOTO_BUCKET = "report-photos"
+CATCH_UP_LIMIT = 50           # reports to process at start-up, at most
+
+if not SUPABASE_URL.startswith(("https://", "http://")) or not SECRET_KEY or "paste" in SECRET_KEY:
+    raise SystemExit("ai/.env is missing SUPABASE_URL or SUPABASE_SECRET_KEY. "
+                     "Copy .env.example to .env and fill it in (see README).")
+
+
+def service_headers():
+    """Headers that let this service act as the project's admin.
+    New-style secret keys (sb_secret_...) go in the apikey header only;
+    old-style service_role keys (eyJ...) also go in Authorization."""
+    headers = {"apikey": SECRET_KEY}
+    if SECRET_KEY.startswith("eyJ"):
+        headers["Authorization"] = f"Bearer {SECRET_KEY}"
+    return headers
+
+
+def as_vector(row):
+    """pgvector accepts embeddings written as text like '[0.1,0.2,...]'."""
+    return "[" + ",".join(f"{v:.6f}" for v in row.tolist()) + "]"
+
+
+def text_for(report):
+    """The sentence we embed for a report. The 'This is a photo of'
+    pattern is what SigLIP saw most in training, so typed descriptions
+    land close to matching photos."""
+    parts = [report.get("name") or "", report.get("description") or ""]
+    words = ". ".join(p.strip() for p in parts if p.strip())
+    return f"This is a photo of {words} ({report.get('category', '')})."
+
+
+# ---------------------------------------------------------------------
+# Start-up: load the model once, then catch up on missed reports
+# ---------------------------------------------------------------------
+state = {}
+
+
+@asynccontextmanager
+async def lifespan(app):
+    print(f"Loading the AI model ({MODEL_ID})...")
+    state["embedder"] = await run_in_threadpool(Embedder)
+    state["lock"] = asyncio.Lock()        # one job at a time on the graphics chip
+    state["http"] = httpx.AsyncClient(timeout=30)
+    print(f"AI ready on {state['embedder'].device.upper()}. Listening for the website on port 8001.")
+    catch_up = asyncio.create_task(embed_missing_reports())
+    yield
+    catch_up.cancel()
+    await state["http"].aclose()
+
+
+app = FastAPI(title="Find and Back AI", lifespan=lifespan)
+
+# Only the website may call this service from a browser
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+
+
+# ---------------------------------------------------------------------
+# Talking to Supabase
+# ---------------------------------------------------------------------
+async def user_from_token(token):
+    """Ask Supabase who this sign-in token belongs to (None if invalid)."""
+    res = await state["http"].get(f"{SUPABASE_URL}/auth/v1/user",
+                                  headers={"apikey": SECRET_KEY, "Authorization": f"Bearer {token}"})
+    return res.json() if res.status_code == 200 else None
+
+
+async def load_report(report_id):
+    res = await state["http"].get(
+        f"{SUPABASE_URL}/rest/v1/reports",
+        params={"id": f"eq.{report_id}",
+                "select": "id,user_id,type,name,category,description,photo_path,embedded_at"},
+        headers=service_headers())
+    if res.status_code != 200:
+        raise HTTPException(502, f"Couldn't load the report from Supabase ({res.status_code}).")
+    rows = res.json()
+    return rows[0] if rows else None
+
+
+async def download_photo(path):
+    res = await state["http"].get(f"{SUPABASE_URL}/storage/v1/object/{PHOTO_BUCKET}/{path}",
+                                  headers=service_headers())
+    if res.status_code != 200:
+        raise HTTPException(502, f"Couldn't download the photo ({res.status_code}).")
+    return res.content
+
+
+async def save_embeddings(report_id, image_row, text_row):
+    body = {
+        "image_embedding": as_vector(image_row) if image_row is not None else None,
+        "text_embedding": as_vector(text_row),
+        "embedded_at": datetime.now(timezone.utc).isoformat(),
+        "embed_model": MODEL_ID,
+    }
+    res = await state["http"].patch(f"{SUPABASE_URL}/rest/v1/reports",
+                                    params={"id": f"eq.{report_id}"},
+                                    json=body,
+                                    headers={**service_headers(), "Prefer": "return=minimal"})
+    if res.status_code not in (200, 204):
+        raise HTTPException(502, f"Couldn't save the embeddings ({res.status_code}): {res.text[:200]}")
+
+
+# ---------------------------------------------------------------------
+# The actual AI work for one report
+# ---------------------------------------------------------------------
+async def embed_report(report):
+    started = time.time()
+    embedder = state["embedder"]
+
+    photo = None
+    if report.get("photo_path"):
+        photo_bytes = await download_photo(report["photo_path"])
+        photo = open_photo(io.BytesIO(photo_bytes))
+
+    def run_model():
+        image_row = embedder.embed_photos([photo])[0] if photo is not None else None
+        text_row = embedder.embed_texts([text_for(report)])[0]
+        return image_row, text_row
+
+    async with state["lock"]:
+        image_row, text_row = await run_in_threadpool(run_model)
+
+    if len(text_row) != EMBEDDING_SIZE:
+        raise HTTPException(500, f"The model makes {len(text_row)} numbers but the database expects "
+                                 f"{EMBEDDING_SIZE}. Use the base SigLIP 2 model, or change the columns.")
+
+    await save_embeddings(report["id"], image_row, text_row)
+    return {"has_photo": photo is not None, "seconds": round(time.time() - started, 2)}
+
+
+async def embed_missing_reports():
+    """At start-up: process reports saved while this service was off."""
+    try:
+        res = await state["http"].get(
+            f"{SUPABASE_URL}/rest/v1/reports",
+            params={"embedded_at": "is.null", "order": "created_at.asc", "limit": str(CATCH_UP_LIMIT),
+                    "select": "id,user_id,type,name,category,description,photo_path,embedded_at"},
+            headers=service_headers())
+        res.raise_for_status()
+        waiting = res.json()
+        if waiting:
+            print(f"Catching up on {len(waiting)} report(s) saved while the AI was off...")
+        for report in waiting:
+            try:
+                result = await embed_report(report)
+                print(f"  done: {report['name']} ({result['seconds']} s)")
+            except Exception as err:                 # keep going with the others
+                print(f"  skipped {report['id']}: {getattr(err, 'detail', err)}")
+    except Exception as err:
+        print(f"Catch-up couldn't run: {err}")
+
+
+# ---------------------------------------------------------------------
+# Web addresses (endpoints)
+# ---------------------------------------------------------------------
+@app.get("/health")
+async def health():
+    """Quick check that the service is up, e.g. open http://localhost:8001/health"""
+    e = state.get("embedder")
+    return {"status": "ok" if e else "loading", "model": MODEL_ID,
+            "device": e.device if e else None, "embedding_size": EMBEDDING_SIZE}
+
+
+@app.post("/reports/{report_id}/embed")
+async def embed_one(report_id: uuid.UUID, authorization: str = Header(default="")):
+    """Called by the website right after a report is saved."""
+    # 1. Who is asking?
+    token = authorization.removeprefix("Bearer ").strip()
+    user = await user_from_token(token) if token else None
+    if not user:
+        raise HTTPException(401, "Please sign in.")
+
+    # 2. Is it their report?
+    report = await load_report(report_id)
+    if not report:
+        raise HTTPException(404, "Report not found.")
+    if report["user_id"] != user.get("id"):
+        raise HTTPException(403, "That report isn't yours.")
+    if report.get("embedded_at"):
+        return {"status": "already done"}
+
+    # 3. Run the AI and save the result
+    result = await embed_report(report)
+    print(f"Embedded: {report['name']} ({'photo + text' if result['has_photo'] else 'text only'}, {result['seconds']} s)")
+    return {"status": "done", **result}

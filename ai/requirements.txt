@@ -5,3 +5,9 @@ pillow>=10            # opens photos
 pillow-heif>=0.16     # lets Pillow open iPhone HEIC photos
 sentencepiece>=0.2    # needed by SigLIP 2's text tokenizer
 protobuf>=4           # also needed by the tokenizer
+
+# Part 7: the web service
+fastapi>=0.115        # the web framework for server.py
+uvicorn>=0.30         # runs the FastAPI server
+httpx>=0.27           # lets server.py talk to Supabase
+python-dotenv>=1.0    # reads settings from ai/.env

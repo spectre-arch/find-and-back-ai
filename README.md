@@ -59,7 +59,7 @@ The site is being built part by part:
 - [x] **Part 4:** Save reports and photos (Supabase): photos shrunk to 1600 px and stripped of hidden GPS data, add-only database rules
 - [x] **Part 5:** User accounts: Google sign-in, sign-in required to report, "My reports" list, 10 reports a day limit, Edit profile (display name, photo or initial)
 - [x] **Part 6:** Image embeddings with SigLIP 2 (Python, in `ai/`): tested 6 of 6 correct on real photos (same item ~0.86, different ~0.48)
-- [ ] **Part 7:** AI service connected to the site (FastAPI)
+- [x] **Part 7:** AI service connected to the site (FastAPI, `ai/server.py`): embeddings saved automatically after each report
 - [ ] **Part 8:** Matching by category, distance, date and image similarity (pgvector)
 - [ ] **Part 9:** Owner verification, notifications, privacy blurring
 - [ ] **Part 10:** Deploy
@@ -77,6 +77,16 @@ The `ai` folder turns photos and text into **embeddings** (lists of numbers that
 3. Double-click **`ai/run-test.command`** to see how well the AI groups photos of the same item, and try a text search.
 
 From Terminal (inside `ai`, after `source .venv/bin/activate`): `python embed.py compare test-photos` or `python embed.py search test-photos "brown leather wallet"`.
+
+## The AI service (Part 7)
+
+`ai/server.py` is a small FastAPI web service that runs on your Mac next to the website. After a report is saved, the website asks it to process the report: it checks you're signed in and the report is yours, downloads the photo, makes photo and text embeddings with SigLIP 2, and stores them in the database (pgvector columns). When it starts, it also catches up on reports saved while it was off. "My reports" shows **AI ready** or **Waiting for AI**.
+
+1. In Supabase **SQL Editor**, run `supabase/part7-embeddings.sql`.
+2. Double-click **`ai/start-ai.command`**. The first time it creates `ai/.env` and opens it: paste your Supabase **secret key** (Project Settings → API Keys → Secret keys, `sb_secret_...`), save, and run it again.
+3. Keep both windows open while using the site: **Start website.command** (port 8000) and **ai/start-ai.command** (port 8001). Check the AI at http://localhost:8001/health.
+
+`ai/.env` holds the secret key and is in `.gitignore`. Never put that key in the website or on GitHub.
 
 ## Map services
 

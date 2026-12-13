@@ -13,3 +13,7 @@
 
 const SUPABASE_URL = "https://lbnwxqzwdoogquaenlve.supabase.co";   // FindBack.AI project (Mumbai)
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_GhpvPkLAjDFjOK5tcxFBTA_NWNrbZyE";
+
+// Part 7: where the AI service runs (start it with ai/start-ai.command).
+// After a report is saved, the website asks it to process the photo.
+const AI_SERVICE_URL = "http://localhost:8001";

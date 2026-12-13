@@ -111,7 +111,25 @@ async function saveReport(report) {
     if (error.code === "42501") throw new Error("You've reached today's limit of 10 reports. Please try again tomorrow.");
     throw new Error("Your report couldn't be saved. Please try again in a moment.");
   }
+  // 3. Ask the AI service (Part 7) to process the report. We don't wait for
+  //    it: if the AI is off, it catches up the next time it starts.
+  notifyAI(id, session.access_token);
+
   return { id };
+}
+
+function notifyAI(reportId, token) {
+  if (typeof AI_SERVICE_URL !== "string" || !AI_SERVICE_URL) return;
+  fetch(`${AI_SERVICE_URL}/reports/${reportId}/embed`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` }
+  })
+    .then(res => res.ok ? res.json() : Promise.reject(res.status))
+    .then(result => {
+      console.log("AI processed the report:", result);
+      document.dispatchEvent(new CustomEvent("report:ai-done"));   // refreshes "My reports"
+    })
+    .catch(() => console.info("AI service not reachable right now; it will catch up when it starts."));
 }
 
 // form.js checks this: null means "not connected, just show the summary"

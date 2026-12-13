@@ -10,3 +10,6 @@ ai/test-photos/*
 # macOS
 .DS_Store
 ai/test-results.txt
+
+# Part 7: private AI settings (contains the Supabase SECRET key)
+ai/.env

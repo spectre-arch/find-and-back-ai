@@ -234,7 +234,7 @@
     // The database rules only ever return YOUR reports, so no filter is needed
     const { data: reports, error } = await db
       .from("reports")
-      .select("id, type, name, category, date_from, date_to, place, photo_path, status, created_at")
+      .select("id, type, name, category, date_from, date_to, place, photo_path, status, created_at, embedded_at")
       .order("created_at", { ascending: false });
 
     if (error) { listEl.innerHTML = '<p class="muted">Couldn\'t load your reports. Refresh to try again.</p>'; return; }
@@ -274,7 +274,13 @@
     const status = document.createElement("span");
     status.className = "status " + r.status;
     status.textContent = STATUS_TEXT[r.status] || r.status;
-    info.append(badge, title, meta, status);
+    // Part 7: has the AI looked at this report yet?
+    const ai = document.createElement("span");
+    ai.className = "ai-status " + (r.embedded_at ? "done" : "waiting");
+    ai.textContent = r.embedded_at ? "AI ready" : "Waiting for AI";
+    ai.title = r.embedded_at ? "The AI has processed this report and it can be matched."
+                             : "The AI will process this as soon as the AI service is running.";
+    info.append(badge, title, meta, status, " ", ai);
 
     card.append(thumb, info);
 
@@ -299,4 +305,5 @@
 
   // form.js announces each saved report, so the list updates straight away
   document.addEventListener("report:saved", loadMyReports);
+  document.addEventListener("report:ai-done", loadMyReports);
 })();
