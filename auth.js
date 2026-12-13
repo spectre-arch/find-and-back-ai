@@ -10,6 +10,8 @@
         your email for you.
      4. "My reports": the reports you've made, with their photos and
         status, and a button to close a report (e.g. once you get it back).
+     5. (Part 5b) "Edit profile": choose the name shown on the site, and
+        whether to show your Google photo or just your initial.
    The database rules (supabase/part5-accounts.sql) are what really
    protect the data. This file just makes the page match them.
    ===================================================================== */
@@ -22,6 +24,7 @@
   const account    = document.querySelector(".account");
   const nameEl     = account.querySelector(".user-name");
   const avatarEl   = account.querySelector(".avatar");
+  const initialEl  = account.querySelector(".avatar-initial");
   const myReports  = document.getElementById("my-reports");
   const listEl     = myReports.querySelector(".report-list");
   const AFTER_SIGNIN = "fab:after-signin";   // remembers where to scroll after coming back from Google
@@ -87,12 +90,14 @@
     myReports.hidden = !user;
     window.currentUserEmail = user ? user.email || "" : "";   // form.js uses this after "Report another item"
 
-    if (!user) { listEl.innerHTML = ""; return; }
+    if (!user) { listEl.innerHTML = ""; currentUser = null; profile = null; return; }
 
+    // Show the Google name straight away, then the chosen profile once it loads
     const meta = user.user_metadata || {};
-    nameEl.textContent = meta.full_name || meta.name || user.email;
-    if (meta.avatar_url) { avatarEl.src = meta.avatar_url; avatarEl.hidden = false; }
-    else avatarEl.hidden = true;
+    currentUser = user;
+    profile = { display_name: meta.full_name || meta.name || user.email, show_photo: true };
+    renderIdentity();
+    loadProfile();
 
     // Fill in the email boxes with your account email (you can still change them)
     document.querySelectorAll('input[name="contact"]').forEach(input => {
@@ -114,6 +119,107 @@
     // Supabase recommends not calling it again from inside this callback,
     // so do the work right after.
     setTimeout(() => showUser(session ? session.user : null), 0);
+  });
+
+  // -------------------------------------------------------------------
+  // Profile: display name and photo choice (Part 5b)
+  // -------------------------------------------------------------------
+  let currentUser = null;
+  let profile = null;    // { display_name, show_photo }
+
+  // The same person always gets the same colour for their initial circle
+  function colourFor(id) {
+    const colours = ["#4c8dff", "#2fd08f", "#ff5a6e", "#b47cff", "#ffb547", "#29c4d8"];
+    let sum = 0;
+    for (const ch of id) sum = (sum + ch.charCodeAt(0)) % 997;
+    return colours[sum % colours.length];
+  }
+
+  // Draws a name + photo-or-initial into a pair of <img> and <span> elements
+  function paintAvatar(img, initial, name, showPhoto) {
+    const photoUrl = (currentUser.user_metadata || {}).avatar_url;
+    const usePhoto = showPhoto && Boolean(photoUrl);
+    img.hidden = !usePhoto;
+    initial.hidden = usePhoto;
+    if (usePhoto) { img.src = photoUrl; img.alt = ""; }
+    // First letter, done this way so letters like "Ā" or emoji stay whole
+    initial.textContent = ([...name.trim()][0] || "?").toUpperCase();
+    initial.style.background = colourFor(currentUser.id);
+  }
+
+  function renderIdentity() {
+    nameEl.textContent = profile.display_name;
+    paintAvatar(avatarEl, initialEl, profile.display_name, profile.show_photo);
+  }
+
+  async function loadProfile() {
+    // The rules only ever return your own profile
+    const { data, error } = await db.from("profiles").select("display_name, show_photo").maybeSingle();
+    if (error || !data) return;          // keep showing the Google name
+    profile = data;
+    renderIdentity();
+  }
+
+  // ----- The Edit profile window -----
+  const dialog     = document.querySelector(".profile-dialog");
+  const pForm      = dialog.querySelector("form");
+  const pName      = dialog.querySelector("#profile-name");
+  const pPhoto     = dialog.querySelector("#profile-photo");
+  const pError     = dialog.querySelector(".profile-error");
+  const pPreviewN  = dialog.querySelector(".preview-name");
+  const pPreviewI  = dialog.querySelector(".avatar.big");
+  const pPreviewC  = dialog.querySelector(".avatar-initial.big");
+  const pSave      = dialog.querySelector('button[type="submit"]');
+
+  function updatePreview() {
+    const name = pName.value.trim() || profile.display_name;
+    pPreviewN.textContent = name;
+    paintAvatar(pPreviewI, pPreviewC, name, pPhoto.checked);
+  }
+
+  // Same rules as the database, so mistakes show up before saving
+  function nameProblem(name) {
+    if (name.length < 2) return "Please use at least 2 characters.";
+    if (name.length > 40) return "Please keep it to 40 characters or fewer.";
+    if (/[<>]/.test(name) || /[\u0000-\u001f\u007f]/.test(name)) return "Please don't use < or > or hidden characters.";
+    return "";
+  }
+
+  document.querySelectorAll("[data-edit-profile]").forEach(btn => btn.addEventListener("click", () => {
+    account.querySelector("details").open = false;
+    pName.value = profile.display_name;
+    pPhoto.checked = profile.show_photo;
+    // No Google photo at all? Then the switch has nothing to show.
+    pPhoto.disabled = !(currentUser.user_metadata || {}).avatar_url;
+    pError.textContent = "";
+    updatePreview();
+    dialog.showModal();                 // a real pop-up window: focus stays inside until closed
+    pName.focus();
+    pName.select();
+  }));
+
+  pName.addEventListener("input", () => { pError.textContent = ""; updatePreview(); });
+  pPhoto.addEventListener("change", updatePreview);
+  dialog.querySelector("[data-close-profile]").addEventListener("click", () => dialog.close());
+
+  pForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    const name = pName.value.trim().replace(/\s+/g, " ");   // tidy double spaces
+    const problem = nameProblem(name);
+    if (problem) { pError.textContent = problem; pName.focus(); return; }
+
+    pSave.disabled = true;
+    pSave.textContent = "Saving…";
+    const { error } = await db.from("profiles")
+      .update({ display_name: name, show_photo: pPhoto.checked })
+      .eq("id", currentUser.id);
+    pSave.disabled = false;
+    pSave.textContent = "Save";
+
+    if (error) { pError.textContent = "Couldn't save your profile. Please try again."; return; }
+    profile = { display_name: name, show_photo: pPhoto.checked };
+    renderIdentity();
+    dialog.close();
   });
 
   // -------------------------------------------------------------------

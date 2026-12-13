@@ -432,6 +432,29 @@
       .report-card { flex-wrap: wrap; }
       .signin-gate { padding: 28px 20px; }
     }
+    /* =========================================================
+       13. PART 5b – profile: initial avatar, Edit profile window
+       ========================================================= */
+    .avatar-initial {
+      width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+      font-weight: 700; font-size: 14px; color: #fff; background: var(--blue); flex-shrink: 0;
+    }
+    .avatar-initial[hidden], .avatar[hidden] { display: none; }
+    .avatar.big, .avatar-initial.big { width: 64px; height: 64px; font-size: 26px; }
+
+    .profile-dialog {
+      width: min(480px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 20px;
+      background: var(--surface); color: var(--ink); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+    }
+    .profile-dialog::backdrop { background: rgba(3, 6, 12, 0.7); backdrop-filter: blur(2px); }
+    .profile-form { padding: 28px; display: grid; gap: 16px; }
+    .profile-form h3 { font-size: 24px; margin: 0; }
+    .profile-form > p { margin: 0; font-size: 15px; }
+    .profile-preview { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 14px; background: var(--field); }
+    .preview-name { font-weight: 600; font-size: 18px; overflow-wrap: anywhere; }
+    .toggle-row { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 15px; }
+    .toggle-row input { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--blue); }
+    .dialog-buttons { display: flex; justify-content: flex-end; gap: 10px; }
   </style>
 </head>
 
@@ -457,8 +480,9 @@
         <div class="account" hidden>
           <button type="button" class="btn-google when-signed-out" data-signin><svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Sign in</button>
           <details class="user-menu when-signed-in">
-            <summary><img class="avatar" alt="" referrerpolicy="no-referrer" hidden><span class="user-name"></span></summary>
+            <summary><img class="avatar" alt="" referrerpolicy="no-referrer" hidden><span class="avatar-initial" aria-hidden="true" hidden></span><span class="user-name"></span></summary>
             <div class="menu">
+              <button type="button" data-edit-profile>Edit profile</button>
               <a href="#my-reports">My reports</a>
               <button type="button" data-signout>Sign out</button>
             </div>
@@ -714,6 +738,36 @@
     </div>
   </section>
 
+  <!-- ================= EDIT PROFILE (Part 5b) ================= -->
+  <dialog class="profile-dialog" aria-labelledby="profile-title">
+    <form method="dialog" class="profile-form" novalidate>
+      <h3 id="profile-title">Edit profile</h3>
+      <p class="muted">This is how you'll appear on Find and Back, for example to someone who found your item. Your Google account isn't changed.</p>
+
+      <div class="profile-preview">
+        <img class="avatar big" alt="" referrerpolicy="no-referrer" hidden>
+        <span class="avatar-initial big" aria-hidden="true" hidden></span>
+        <span class="preview-name"></span>
+      </div>
+
+      <div class="field">
+        <label for="profile-name">Display name <span class="hint">(2–40 characters)</span></label>
+        <input type="text" id="profile-name" name="display_name" maxlength="40" autocomplete="nickname" required>
+      </div>
+
+      <label class="toggle-row" for="profile-photo">
+        <input type="checkbox" id="profile-photo" name="show_photo">
+        <span>Show my Google profile photo <span class="hint">(otherwise your initial is shown)</span></span>
+      </label>
+
+      <p class="form-error profile-error" role="alert"></p>
+      <div class="dialog-buttons">
+        <button type="button" class="btn-small" data-close-profile>Cancel</button>
+        <button type="submit" class="btn btn-found" value="save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- ================= FOOTER ================= -->
   <footer>
     <div class="wrap">
@@ -883,21 +937,25 @@
     })();
   </script>
 
+  <!-- Our own scripts end in ?v=6. When you change one of them, raise the
+       number (v=7, v=8...) so browsers download the new copy instead of
+       using an old one from their cache. -->
+
   <!-- Part 3: Leaflet map library, then our map code -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="map.js"></script>
+  <script src="map.js?v=6"></script>
 
   <!-- Part 4: Supabase library, your project settings, then the saving code -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
           integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
-  <script src="config.js"></script>
-  <script src="save.js"></script>
+  <script src="config.js?v=6"></script>
+  <script src="save.js?v=6"></script>
   <!-- Part 5: Google sign-in and "My reports" -->
-  <script src="auth.js"></script>
+  <script src="auth.js?v=6"></script>
 
   <!-- Part 2: photo preview and form handling -->
-  <script src="form.js"></script>
+  <script src="form.js?v=6"></script>
 
 </body>
 </html>
