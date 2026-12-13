@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Find and Back AI – Lost and found, matched by AI</title>
+
+  <!-- Fonts from Google Fonts: Bricolage Grotesque for headings, Instrument Sans for text -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <style>
+    /* =========================================================
+       1. DESIGN TOKENS – every color and font is set here once
+       ========================================================= */
+    :root {
+      --bg: #070b14;         /* page background: black with a blue tint */
+      --surface: #0e1526;    /* cards and alternate sections */
+      --field: #151f36;      /* input boxes */
+      --line: #24314f;       /* borders */
+      --ink: #e6ecf8;        /* main text (light, because the page is dark) */
+      --ink-soft: #8e9bbd;   /* secondary text */
+      --blue: #4c8dff;       /* main accent */
+      --tag: #d6e4ff;        /* ice-blue luggage tag, the signature color */
+      --tag-dark: #6f9cf0;
+      --tag-text: #0b1530;   /* dark text printed on the light tags */
+      --lost: #ff5a6e;       /* red for "lost" */
+      --found: #2fd08f;      /* green for "found" */
+      --white: #ffffff;
+
+      --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+      --font-body: "Instrument Sans", system-ui, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: 17px;
+      line-height: 1.55;
+    }
+
+    h1, h2, h3 { font-family: var(--font-display); line-height: 1.1; margin: 0; }
+
+    a { color: inherit; }
+
+    /* Visible focus ring for keyboard users */
+    :focus-visible { outline: 3px solid var(--tag-dark); outline-offset: 3px; }
+
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+    /* =========================================================
+       2. NAV BAR
+       ========================================================= */
+    .nav {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 20px 0;
+    }
+    .logo {
+      display: flex; align-items: center; gap: 10px;
+      font-family: var(--font-display); font-weight: 800; font-size: 21px;
+      text-decoration: none;
+    }
+    /* Small luggage-tag shaped logo mark */
+    .logo-mark {
+      width: 30px; height: 22px; background: var(--tag);
+      clip-path: polygon(28% 0, 100% 0, 100% 100%, 28% 100%, 0 50%);
+      position: relative;
+    }
+    .logo-mark::after {
+      content: ""; position: absolute; left: 9px; top: 8px;
+      width: 6px; height: 6px; border-radius: 50%; background: var(--bg);
+    }
+    .nav-links { display: flex; gap: 28px; font-weight: 500; }
+    .nav-links a { text-decoration: none; color: var(--ink-soft); }
+    .nav-links a:hover { color: var(--ink); }
+
+    /* =========================================================
+       3. HERO – headline on the left, the two matched tags on the right
+       ========================================================= */
+    .hero {
+      padding: 96px 0 120px;
+    }
+    .hero h1 {
+      font-size: clamp(40px, 6vw, 72px); font-weight: 800; letter-spacing: -0.03em;
+      max-width: 14ch;
+    }
+    .hero p { font-size: 19px; color: var(--ink-soft); max-width: 46ch; margin: 22px 0 32px; }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 14px; }
+    .btn {
+      display: inline-block; padding: 15px 26px; border-radius: 999px;
+      font-weight: 600; font-size: 16px; text-decoration: none; border: 2px solid transparent;
+      cursor: pointer; font-family: var(--font-body);
+    }
+    .btn-lost  { background: var(--lost); color: var(--bg); }
+    .btn-found { background: transparent; color: var(--found); border-color: var(--found); }
+    .btn-lost:hover  { background: #e8445a; }
+    .btn-found:hover { background: var(--found); color: var(--bg); }
+
+
+    /* =========================================================
+       4. HOW IT WORKS – a real 3-step sequence, so numbers make sense
+       ========================================================= */
+    .how { background: var(--surface); border-block: 1px solid var(--line); padding: 80px 0; }
+    .how h2, .report h2 { font-size: clamp(30px, 4vw, 44px); letter-spacing: -0.02em; }
+    .steps {
+      list-style: none; padding: 0; margin: 44px 0 0;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px;
+      counter-reset: step;
+    }
+    .steps li { counter-increment: step; border-top: 3px solid var(--blue); padding-top: 18px; }
+    .steps li::before {
+      content: counter(step);
+      font-family: var(--font-display); font-weight: 800; font-size: 44px; color: var(--blue);
+    }
+    .steps h3 { font-size: 22px; margin: 6px 0 8px; }
+    .steps p { margin: 0; color: var(--ink-soft); max-width: 34ch; }
+
+    /* =========================================================
+       5. REPORT SECTION – Lost / Found tabs made with radio buttons + CSS only
+       ========================================================= */
+    .report { padding: 88px 0; }
+    .report-intro { color: var(--ink-soft); max-width: 52ch; margin: 14px 0 32px; }
+
+    /* Hide the real radio buttons; the labels act as the tabs */
+    .tab-radio { position: absolute; opacity: 0; pointer-events: none; }
+
+    .tabs { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px; gap: 4px; }
+    .tabs label {
+      padding: 12px 24px; border-radius: 999px; font-weight: 600; cursor: pointer; color: var(--ink-soft);
+    }
+    #tab-lost:checked  ~ .tabs label[for="tab-lost"]  { background: var(--lost);  color: var(--bg); }
+    #tab-found:checked ~ .tabs label[for="tab-found"] { background: var(--found); color: var(--bg); }
+    #tab-lost:focus-visible  ~ .tabs label[for="tab-lost"],
+    #tab-found:focus-visible ~ .tabs label[for="tab-found"] { outline: 3px solid var(--tag-dark); }
+
+    /* Only show the form whose tab is selected */
+    .form-panel { display: none; }
+    #tab-lost:checked  ~ .panels .panel-lost  { display: grid; }
+    #tab-found:checked ~ .panels .panel-found { display: grid; }
+
+    .form-panel {
+      margin-top: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 36px;
+      grid-template-columns: 1fr 1fr; gap: 20px 28px;
+      border-top: 6px solid var(--lost);
+    }
+    .panel-found { border-top-color: var(--found); }
+    .full { grid-column: 1 / -1; }
+
+    .field label { display: block; font-weight: 600; font-size: 15px; margin-bottom: 7px; }
+    .hint { font-weight: 400; color: var(--ink-soft); }
+
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 13px 14px; font: inherit; font-size: 16px; color: var(--ink);
+      background: var(--field); border: 1.5px solid var(--line); border-radius: 10px;
+      color-scheme: dark;  /* makes the date picker and dropdown dark too */
+    }
+    .field input:focus, .field select:focus, .field textarea:focus {
+      outline: none; border-color: var(--blue); background: var(--field);
+    }
+    .field textarea { min-height: 110px; resize: vertical; }
+
+    /* Big dashed photo drop area (the real file input sits on top, invisible) */
+    .dropzone {
+      position: relative; border: 2px dashed var(--line); border-radius: 14px;
+      padding: 34px 20px; text-align: center; background: var(--field);
+    }
+    .dropzone:hover { border-color: var(--blue); }
+    .dropzone input[type="file"] {
+      position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer;
+    }
+    .dropzone:focus-within { border-color: var(--blue); }
+    .dropzone strong { display: block; font-size: 17px; }
+    .dropzone span { color: var(--ink-soft); font-size: 15px; }
+
+    /* Map placeholder until Part 3 */
+    .map-placeholder {
+      height: 190px; border-radius: 14px; display: grid; place-items: center; text-align: center;
+      color: var(--ink-soft); font-size: 15px;
+      background:
+        linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 28px 28px,
+        linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 28px 28px,
+        var(--field);
+    }
+    .map-placeholder b { color: var(--ink); }
+
+    .private {
+      background: rgba(76, 141, 255, 0.1); border-left: 4px solid var(--blue);
+      padding: 14px 16px; border-radius: 8px; font-size: 15px;
+    }
+
+    .submit-row { display: flex; justify-content: flex-end; }
+
+    /* =========================================================
+       6. FOOTER
+       ========================================================= */
+    footer { background: #04070d; border-top: 1px solid var(--line); color: var(--ink-soft); padding: 40px 0; font-size: 15px; }
+    footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+    footer .logo { color: var(--white); }
+
+    /* =========================================================
+       7. PHONES – stack everything into one column
+       ========================================================= */
+    @media (max-width: 820px) {
+      .nav-links { display: none; }
+      .hero { padding: 48px 0 72px; }
+      .steps { grid-template-columns: 1fr; gap: 28px; }
+      .form-panel { grid-template-columns: 1fr; padding: 24px; }
+    }
+    /* =========================================================
+       8. PIXEL BORDERS – canvases fixed to the left and right edges
+       ========================================================= */
+    .pixel-edge {
+      position: fixed; top: 0; height: 100vh; width: 72px;
+      pointer-events: none;   /* clicks pass straight through */
+      z-index: 50;
+      image-rendering: pixelated;
+    }
+    .pixel-edge.left  { left: 0; }
+    .pixel-edge.right { right: 0; transform: scaleX(-1); } /* mirror of the left one */
+    @media (max-width: 820px) { .pixel-edge { width: 20px; } }
+    /* =========================================================
+       9. RADAR – full-screen canvas behind everything
+       ========================================================= */
+    #radar {
+      position: fixed; inset: 0; width: 100vw; height: 100vh;
+      z-index: 0; pointer-events: none;
+    }
+    /* Put all page content above the radar */
+    body > .wrap, body > section, body > footer { position: relative; z-index: 1; }
+    /* Let the radar show faintly through the darker sections */
+    .how { background: rgba(14, 21, 38, 0.72); }
+    footer { background: rgba(4, 7, 13, 0.85); }
+  </style>
+</head>
+
+<body>
+
+  <!-- Pixel animation on the page edges (drawn by the script at the bottom) -->
+  <canvas class="pixel-edge left" aria-hidden="true"></canvas>
+  <canvas class="pixel-edge right" aria-hidden="true"></canvas>
+
+  <!-- Radar sweeping behind the whole page (drawn by the second script at the bottom) -->
+  <canvas id="radar" aria-hidden="true"></canvas>
+
+  <!-- ================= NAV ================= -->
+  <div class="wrap">
+    <nav class="nav">
+      <a href="#" class="logo"><span class="logo-mark" aria-hidden="true"></span>Find and Back</a>
+      <div class="nav-links">
+        <a href="#how">How it works</a>
+        <a href="#report">Report an item</a>
+      </div>
+    </nav>
+
+    <!-- ================= HERO ================= -->
+    <section class="hero">
+      <div>
+        <h1>Lost it? Someone nearby may have found it.</h1>
+        <p>Upload a photo of what you lost or found. Our AI compares it with every report in your area and tells you when there's a likely match.</p>
+        <div class="actions">
+          <a href="#report" class="btn btn-lost">I lost something</a>
+          <a href="#report" class="btn btn-found">I found something</a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ================= HOW IT WORKS ================= -->
+  <section class="how" id="how">
+    <div class="wrap">
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>
+          <h3>Report it</h3>
+          <p>Add a photo or description, the date, and where it was lost or found on the map.</p>
+        </li>
+        <li>
+          <h3>AI finds matches</h3>
+          <p>We compare photos and descriptions with nearby reports from around the same time.</p>
+        </li>
+        <li>
+          <h3>Prove it and get it back</h3>
+          <p>The owner answers a question only they'd know. Then you both arrange a safe handover.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ================= REPORT FORMS ================= -->
+  <section class="report" id="report">
+    <div class="wrap">
+      <h2>Report an item</h2>
+      <p class="report-intro">Pick one. The more detail you add, the better the AI can match it.</p>
+
+      <!-- These two hidden radio buttons control which tab is open -->
+      <input type="radio" name="tab" id="tab-lost" class="tab-radio" checked>
+      <input type="radio" name="tab" id="tab-found" class="tab-radio">
+
+      <div class="tabs" role="tablist">
+        <label for="tab-lost">I lost something</label>
+        <label for="tab-found">I found something</label>
+      </div>
+
+      <div class="panels">
+
+        <!-- ---------- LOST FORM ---------- -->
+        <form class="form-panel panel-lost" id="lost-form">
+          <div class="field full">
+            <label>Photo <span class="hint">(optional: an old photo, or a picture of the same model online)</span></label>
+            <div class="dropzone">
+              <input type="file" name="photo" accept="image/*" aria-label="Upload a photo of the lost item">
+              <strong>Click or drop a photo here</strong>
+              <span>JPG or PNG</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="lost-name">What did you lose?</label>
+            <input type="text" id="lost-name" name="name" placeholder="Brown leather wallet" required>
+          </div>
+
+          <div class="field">
+            <label for="lost-category">Category</label>
+            <select id="lost-category" name="category" required>
+              <option value="">Choose a category</option>
+              <option>Phone</option>
+              <option>Wallet or purse</option>
+              <option>Keys</option>
+              <option>Bag</option>
+              <option>ID or documents</option>
+              <option>Jewellery or watch</option>
+              <option>Electronics</option>
+              <option>Other</option>
+            </select>
+          </div>
+
+          <div class="field full">
+            <label for="lost-desc">Description</label>
+            <textarea id="lost-desc" name="description" placeholder="Colour, brand, stickers, scratches, what was inside..."></textarea>
+          </div>
+
+          <div class="field">
+            <label for="lost-date">When did you lose it?</label>
+            <input type="date" id="lost-date" name="date" required>
+          </div>
+
+          <div class="field">
+            <label for="lost-contact">Your email</label>
+            <input type="email" id="lost-contact" name="contact" placeholder="you@example.com" required>
+          </div>
+
+          <div class="field full">
+            <label>Where did you lose it?</label>
+            <div class="map-placeholder"><div><b>Map goes here in Part 3</b><br>You'll pin the spot or use your current location.</div></div>
+          </div>
+
+          <div class="submit-row full">
+            <button type="submit" class="btn btn-lost">Report lost item</button>
+          </div>
+        </form>
+
+        <!-- ---------- FOUND FORM ---------- -->
+        <form class="form-panel panel-found" id="found-form">
+          <div class="field full">
+            <label>Photo of the item</label>
+            <div class="dropzone">
+              <input type="file" name="photo" accept="image/*" required aria-label="Upload a photo of the found item">
+              <strong>Click or drop a photo here</strong>
+              <span>Hide any ID numbers or card details before uploading</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="found-name">What did you find?</label>
+            <input type="text" id="found-name" name="name" placeholder="Brown wallet" required>
+          </div>
+
+          <div class="field">
+            <label for="found-category">Category</label>
+            <select id="found-category" name="category" required>
+              <option value="">Choose a category</option>
+              <option>Phone</option>
+              <option>Wallet or purse</option>
+              <option>Keys</option>
+              <option>Bag</option>
+              <option>ID or documents</option>
+              <option>Jewellery or watch</option>
+              <option>Electronics</option>
+              <option>Other</option>
+            </select>
+          </div>
+
+          <div class="field full">
+            <label for="found-secret">A detail only the owner would know</label>
+            <input type="text" id="found-secret" name="secret" placeholder="There's a metro card inside">
+          </div>
+          <p class="private full">This detail stays private. We'll ask anyone who claims the item to describe it, so only the real owner gets it back.</p>
+
+          <div class="field">
+            <label for="found-date">When did you find it?</label>
+            <input type="date" id="found-date" name="date" required>
+          </div>
+
+          <div class="field">
+            <label for="found-contact">Your email</label>
+            <input type="email" id="found-contact" name="contact" placeholder="you@example.com" required>
+          </div>
+
+          <div class="field full">
+            <label>Where did you find it?</label>
+            <div class="map-placeholder"><div><b>Map goes here in Part 3</b><br>You'll pin the spot or use your current location.</div></div>
+          </div>
+
+          <div class="submit-row full">
+            <button type="submit" class="btn btn-found">Report found item</button>
+          </div>
+        </form>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FOOTER ================= -->
+  <footer>
+    <div class="wrap">
+      <span class="logo"><span class="logo-mark" aria-hidden="true"></span>Find and Back</span>
+      <span>Meet in public places when returning items.</span>
+    </div>
+  </footer>
+
+  <!-- ===================== JS: the pixel border animation =====================
+       Instead of random blinking, the blocks follow a smooth "noise" pattern
+       (the same idea used to make natural-looking clouds and terrain in games).
+       The pattern drifts slowly upward and changes shape over time, so the
+       pixels form soft shapes that flow, like smoke made of blocks.            -->
+  <script>
+    const CELL = 8;          // size of one pixel block in px
+    const SPEED = 0.12;      // how fast the shapes drift (lower = slower)
+    const COLORS = ["#1c3a80", "#2f5fd0", "#4c8dff", "#8fb6ff", "#d6e4ff"]; // dark -> light
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // ---- Smooth noise: random values on a grid, blended smoothly between points ----
+    const perm = new Uint8Array(512);
+    for (let i = 0; i < 256; i++) perm[i] = i;
+    for (let i = 255; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [perm[i], perm[j]] = [perm[j], perm[i]]; }
+    for (let i = 0; i < 256; i++) perm[i + 256] = perm[i];
+    const rand = (x, y) => perm[(perm[x & 255] + y) & 511] / 255;
+    const smooth = t => t * t * (3 - 2 * t);
+    function noise(x, y) {
+      const xi = Math.floor(x), yi = Math.floor(y);
+      const xf = smooth(x - xi), yf = smooth(y - yi);
+      const top = rand(xi, yi)     + (rand(xi + 1, yi)     - rand(xi, yi))     * xf;
+      const bot = rand(xi, yi + 1) + (rand(xi + 1, yi + 1) - rand(xi, yi + 1)) * xf;
+      return top + (bot - top) * yf;   // 0..1
+    }
+
+    const edges = [...document.querySelectorAll(".pixel-edge")].map((canvas, i) => ({
+      canvas, ctx: canvas.getContext("2d"), seed: i * 97   // different pattern on each side
+    }));
+
+    function resize() {
+      for (const e of edges) {
+        e.canvas.width = e.canvas.clientWidth;
+        e.canvas.height = e.canvas.clientHeight;
+      }
+    }
+
+    function draw(time) {
+      const t = (time / 1000) * SPEED;
+      for (const e of edges) {
+        const { ctx, canvas } = e;
+        const cols = Math.ceil(canvas.width / CELL), rows = Math.ceil(canvas.height / CELL);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        for (let c = 0; c < cols; c++) {
+          const edge = 1 - c / cols;                       // 1 at the outer edge, 0 inside
+          for (let r = 0; r < rows; r++) {
+            // Two layers of noise: big slow shapes + small detail, both drifting upward
+            const n = 0.7 * noise(c * 0.22 + e.seed, r * 0.07 + t * 3)
+                    + 0.3 * noise(c * 0.5 + e.seed + 50, r * 0.18 - t * 2);
+
+            // A block shows when the noise is higher than a threshold.
+            // The threshold is low at the outer edge (many blocks) and high inside (few blocks).
+            const threshold = 0.95 - edge * 0.55;
+            const v = (n - threshold) / 0.3;              // how far above the threshold
+            if (v <= 0) continue;
+
+            const strength = Math.min(1, v);
+            ctx.globalAlpha = 0.15 + strength * 0.55;      // soft fade at the shape's outline
+            ctx.fillStyle = COLORS[Math.min(COLORS.length - 1, Math.floor(Math.pow(strength, 1.6) * COLORS.length))]; // light blues only at the brightest spots
+            ctx.fillRect(c * CELL, r * CELL, CELL - 1, CELL - 1);   // -1 leaves a gap between blocks
+          }
+        }
+      }
+      if (!reduceMotion) requestAnimationFrame(draw);
+    }
+
+    resize();
+    requestAnimationFrame(draw);   // with reduced motion this draws one still frame
+    window.addEventListener("resize", () => { resize(); if (reduceMotion) requestAnimationFrame(draw); });
+  </script>
+
+  <!-- ===================== JS: the background radar =====================
+       Draws rings and cross lines from the centre of the screen, then a beam
+       that rotates around it. Small "blips" glow when the beam passes over them
+       and slowly fade, like items being picked up on a radar.                  -->
+  <script>
+    (() => {
+      const canvas = document.getElementById("radar");
+      const ctx = canvas.getContext("2d");
+      const ROTATION_SECONDS = 8;     // time for one full turn of the beam
+      const RING_GAP = 140;           // distance between rings in px
+      const BLIP_COUNT = 14;
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      let w, h, cx, cy, radius, blips = [];
+
+      function setup() {
+        const dpr = window.devicePixelRatio || 1;      // keeps lines sharp on retina screens
+        w = window.innerWidth; h = window.innerHeight;
+        canvas.width = w * dpr; canvas.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        cx = w / 2; cy = h / 2;
+        radius = Math.hypot(cx, cy);                   // reaches the corners of the screen
+        // Random blips: an angle and a distance from the centre
+        blips = Array.from({ length: BLIP_COUNT }, () => ({
+          angle: Math.random() * Math.PI * 2,
+          dist: RING_GAP * 0.6 + Math.random() * (radius - RING_GAP),
+          size: 2 + Math.random() * 2.5
+        }));
+      }
+
+      function draw(time) {
+        const sweep = ((time / 1000) / ROTATION_SECONDS) * Math.PI * 2 % (Math.PI * 2);
+        ctx.clearRect(0, 0, w, h);
+
+        // 1. Rings
+        ctx.strokeStyle = "rgba(76, 141, 255, 0.07)";
+        ctx.lineWidth = 1;
+        for (let r = RING_GAP; r < radius; r += RING_GAP) {
+          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+        }
+
+        // 2. Cross lines through the centre
+        ctx.beginPath();
+        ctx.moveTo(0, cy); ctx.lineTo(w, cy);
+        ctx.moveTo(cx, 0); ctx.lineTo(cx, h);
+        ctx.stroke();
+
+        // 3. The beam: a cone of light that fades out behind the leading edge
+        const beam = ctx.createConicGradient(sweep - Math.PI / 2.2, cx, cy);
+        const span = (1 / 2.2) / 2;                       // the beam's width as a fraction of a full turn
+        beam.addColorStop(0, "rgba(76, 141, 255, 0)");    // faded tail
+        beam.addColorStop(span, "rgba(76, 141, 255, 0.08)"); // brightest at the leading edge
+        beam.addColorStop(Math.min(1, span + 0.001), "rgba(76, 141, 255, 0)");
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, sweep - Math.PI / 2.2, sweep);   // about 80 degrees wide
+        ctx.closePath();
+        ctx.fill();
+
+        // 4. Bright leading line of the beam
+        ctx.strokeStyle = "rgba(143, 182, 255, 0.25)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(sweep) * radius, cy + Math.sin(sweep) * radius);
+        ctx.stroke();
+
+        // 5. Blips: brightest right after the beam passes, fading over one turn
+        for (const b of blips) {
+          const since = ((sweep - b.angle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+          const glow = 1 - since / (Math.PI * 2);       // 1 just hit, 0 a full turn later
+          if (glow < 0.05) continue;
+          const x = cx + Math.cos(b.angle) * b.dist, y = cy + Math.sin(b.angle) * b.dist;
+          ctx.fillStyle = `rgba(143, 182, 255, ${0.6 * glow * glow})`;
+          ctx.beginPath(); ctx.arc(x, y, b.size, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = `rgba(76, 141, 255, ${0.3 * glow * glow})`;   // ripple ring
+          ctx.beginPath(); ctx.arc(x, y, b.size + (1 - glow) * 18, 0, Math.PI * 2); ctx.stroke();
+        }
+
+        if (!reduceMotion) requestAnimationFrame(draw);
+      }
+
+      setup();
+      requestAnimationFrame(draw);
+      window.addEventListener("resize", () => { setup(); if (reduceMotion) requestAnimationFrame(draw); });
+    })();
+  </script>
+
+</body>
+</html>
