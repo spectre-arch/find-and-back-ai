@@ -187,7 +187,10 @@
       padding: 14px 16px; border-radius: 8px; font-size: 15px;
     }
 
-    .submit-row { display: flex; justify-content: flex-end; }
+    .submit-row { display: flex; justify-content: flex-end; align-items: center; gap: 18px; flex-wrap: wrap; }
+    .form-error { margin: 0; color: var(--lost); font-size: 15px; font-weight: 500; }
+    .form-error:empty { display: none; }
+    .btn:disabled { opacity: 0.7; cursor: wait; }
 
     /* =========================================================
        6. FOOTER
@@ -761,6 +764,12 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="map.js"></script>
+
+  <!-- Part 4: Supabase library, your project settings, then the saving code -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
+          integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+  <script src="config.js"></script>
+  <script src="save.js"></script>
 
   <!-- Part 2: photo preview and form handling -->
   <script src="form.js"></script>

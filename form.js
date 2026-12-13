@@ -10,6 +10,8 @@
         object and shows a summary card.
    Nothing is saved yet. Saving to a database comes in Part 4.
    Part 3 added: the map location check, and a "lost between" date range.
+   Part 4 added: saving to Supabase through save.js, with a "Saving…"
+   state and an error message if it fails.
    ===================================================================== */
 
 const MAX_PHOTO_MB = 10;                       // biggest photo we accept
@@ -211,7 +213,8 @@ function collectReport(form, type) {
   };
 }
 
-function showSummary(form, report, photoUrl) {
+// saved: { id } if the report was stored in Supabase, or null if Supabase isn't set up yet
+function showSummary(form, report, photoUrl, saved) {
   const card = document.createElement("div");
   card.className = "success " + report.type;
   card.setAttribute("tabindex", "-1");      // lets us move keyboard focus to it
@@ -235,10 +238,13 @@ function showSummary(form, report, photoUrl) {
   // so their text can never be treated as HTML (this keeps the page safe).
   card.innerHTML = `
     <h3></h3>
-    <p>This is what will be sent. Saving and matching go live in later parts, so for now it only exists in this browser tab.</p>
+    <p class="saved-note"></p>
     <div class="summary"><dl></dl></div>
     <button type="button" class="btn ${report.type === "lost" ? "btn-lost" : "btn-found"}">Report another item</button>`;
   card.querySelector("h3").textContent = title;
+  card.querySelector(".saved-note").textContent = saved
+    ? `Saved. Your reference is ${saved.id.slice(0, 8).toUpperCase()}. Keep it in case you need to contact us about this report.`
+    : "Supabase isn't connected yet (see config.js), so this report was not saved. It only exists in this browser tab.";
 
   const summary = card.querySelector(".summary");
   if (photoUrl) {
@@ -312,14 +318,42 @@ function setupForm(form, type) {
     }
   });
 
-  form.addEventListener("submit", e => {
+  const button = form.querySelector('button[type="submit"]');
+  const buttonText = button.textContent;
+  // A message box next to the submit button, for "couldn't save" errors
+  const formError = document.createElement("p");
+  formError.className = "form-error";
+  formError.setAttribute("role", "alert");          // read out immediately by screen readers
+  button.before(formError);
+
+  // "async" lets us "await" the upload: the code pauses there until
+  // Supabase answers, without freezing the page.
+  form.addEventListener("submit", async e => {
     e.preventDefault();     // stop the page from reloading
+    if (button.disabled) return;                    // already saving: ignore double clicks
+    formError.textContent = "";
     if (!checkForm(form)) return;
 
     const report = collectReport(form, type);
-    console.log("New report (not saved yet):", report);   // open DevTools > Console to see it
+    console.log("New report:", report);             // open DevTools > Console to see it
+
+    let saved = null;
+    if (window.saveReport) {
+      button.disabled = true;
+      button.textContent = "Saving…";
+      try {
+        saved = await window.saveReport(report);
+      } catch (err) {
+        formError.textContent = err.message;        // e.g. "The photo couldn't be uploaded…"
+        return;                                     // keep the form so nothing is lost
+      } finally {
+        button.disabled = false;
+        button.textContent = buttonText;
+      }
+    }
+
     const zone = form.querySelector(".dropzone");
-    showSummary(form, report, zone.photoUrl());
+    showSummary(form, report, zone.photoUrl(), saved);
   });
 }
 

@@ -140,8 +140,11 @@ function setupMap(field) {
     drawCircle(accuracy);
 
     if (zoom) {
-      if (bounds) map.fitBounds(bounds.extend(latlng), { maxZoom: PIN_ZOOM, padding: [20, 20] });
-      else if (circle && kind === "lost") map.fitBounds(circle.getBounds(), { maxZoom: PIN_ZOOM, padding: [20, 20] });
+      // Fit everything that matters in view: the searched place's area (if any),
+      // and on the lost form the whole "somewhere around here" circle.
+      let view = bounds ? L.latLngBounds(bounds.getSouthWest(), bounds.getNorthEast()).extend(latlng) : null;
+      if (circle && kind === "lost") view = view ? view.extend(circleBounds()) : circleBounds();
+      if (view) map.fitBounds(view, { maxZoom: PIN_ZOOM, padding: [20, 20] });
       else map.setView(latlng, Math.max(map.getZoom(), PIN_ZOOM));
     }
 
@@ -155,6 +158,13 @@ function setupMap(field) {
     const coords = `${latIn.value}, ${lngIn.value}`;
     status.textContent = placeName ? `Pinned: ${placeName}` : `Pinned at ${coords}. Looking up the address…`;
     if (!placeName) lookUpAddress(latlng);
+  }
+
+  // The area the circle covers, worked out from the pin and the radius in
+  // metres. (Leaflet's own circle.getBounds() can be badly off right after
+  // the map jumps from a zoomed-out view, which cut the circle off.)
+  function circleBounds() {
+    return marker.getLatLng().toBounds(circle.getRadius() * 2);
   }
 
   function drawCircle(accuracy) {
@@ -329,7 +339,7 @@ function setupMap(field) {
   }
   if (slider) {
     slider.addEventListener("input", () => { updateRadiusLabel(); if (marker) drawCircle(); });
-    slider.addEventListener("change", () => { if (circle) map.fitBounds(circle.getBounds(), { maxZoom: PIN_ZOOM, padding: [20, 20] }); });
+    slider.addEventListener("change", () => { if (circle) map.fitBounds(circleBounds(), { maxZoom: PIN_ZOOM, padding: [20, 20] }); });
   }
 
   function clearMapError() {
