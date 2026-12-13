@@ -264,6 +264,8 @@ function showSummary(form, report, photoUrl, saved) {
   card.querySelector("button").addEventListener("click", () => {
     card.remove();
     form.reset();
+    // Put your account email back after clearing the form
+    form.querySelector('input[name="contact"]').value = window.currentUserEmail || "";
     form.querySelectorAll(".dropzone").forEach(zone => zone.clearPhoto());
     if (form.resetMap) form.resetMap();
     form.querySelectorAll(".field").forEach(f => f.classList.remove("invalid"));
@@ -354,6 +356,7 @@ function setupForm(form, type) {
 
     const zone = form.querySelector(".dropzone");
     showSummary(form, report, zone.photoUrl(), saved);
+    if (saved) document.dispatchEvent(new CustomEvent("report:saved"));   // auth.js refreshes "My reports"
   });
 }
 

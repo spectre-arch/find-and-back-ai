@@ -338,6 +338,100 @@
       padding: 12px 24px; font-size: 15px; text-align: center;
     }
     .file-warning code { background: rgba(0,0,0,0.35); padding: 2px 6px; border-radius: 4px; }
+    /* =========================================================
+       12. PART 5 – accounts: sign-in button, user menu, gate, My reports
+       ========================================================= */
+    .nav-right { display: flex; align-items: center; gap: 28px; }
+
+    /* Show/hide parts depending on whether you're signed in.
+       Only applies when accounts are switched on (Supabase set up). */
+    body:not(.accounts-on) .when-signed-out,
+    body:not(.accounts-on) .when-signed-in,
+    body.signed-in .when-signed-out,
+    body.signed-out .when-signed-in,
+    body.signed-out .report .tabs,
+    body.signed-out .report .panels { display: none !important; }
+    /* Before Supabase has said whether you're signed in, show nothing */
+    body.accounts-on:not(.signed-in):not(.signed-out) .report .tabs,
+    body.accounts-on:not(.signed-in):not(.signed-out) .report .panels,
+    body.accounts-on:not(.signed-in):not(.signed-out) .when-signed-out,
+    body.accounts-on:not(.signed-in):not(.signed-out) .when-signed-in { display: none !important; }
+
+    /* Google button, following Google's sign-in button style (white, G logo) */
+    .btn-google {
+      display: inline-flex; align-items: center; gap: 10px; cursor: pointer;
+      background: #ffffff; color: #1f1f1f; border: 1px solid #747775; border-radius: 999px;
+      padding: 9px 16px; font: inherit; font-size: 15px; font-weight: 600;
+    }
+    .btn-google:hover { background: #f2f2f2; }
+    .btn-google.big { padding: 13px 24px; font-size: 16px; }
+    .g-logo { width: 18px; height: 18px; }
+
+    .user-menu { position: relative; }
+    .user-menu summary {
+      list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer;
+      padding: 5px 14px 5px 5px; border: 1px solid var(--line); border-radius: 999px; font-weight: 600; font-size: 15px;
+    }
+    .user-menu summary::-webkit-details-marker { display: none; }
+    .user-menu summary:hover { border-color: var(--blue); }
+    .avatar { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
+    .user-name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .user-menu .menu {
+      position: absolute; right: 0; top: calc(100% + 8px); z-index: 100; min-width: 180px;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5); display: grid;
+    }
+    .user-menu .menu a, .user-menu .menu button {
+      text-align: left; padding: 10px 12px; border-radius: 8px; text-decoration: none;
+      background: none; border: 0; color: var(--ink); font: inherit; font-size: 15px; cursor: pointer;
+    }
+    .user-menu .menu a:hover, .user-menu .menu button:hover { background: rgba(76, 141, 255, 0.15); }
+
+    .auth-alert {
+      margin: 0 0 12px; padding: 12px 16px; border-radius: 10px; font-size: 15px;
+      background: rgba(255, 90, 110, 0.12); border-left: 4px solid var(--lost);
+    }
+
+    .signin-gate {
+      margin-top: 8px; padding: 40px 36px; border-radius: 20px; text-align: center;
+      background: var(--surface); border: 1px solid var(--line); border-top: 6px solid var(--blue);
+    }
+    .signin-gate h3 { font-size: 26px; margin-bottom: 10px; }
+    .signin-gate p { color: var(--ink-soft); max-width: 52ch; margin: 0 auto 24px; }
+
+    .my-reports { padding: 0 0 96px; }
+    .my-reports h2 { font-size: clamp(30px, 4vw, 44px); letter-spacing: -0.02em; }
+    .muted { color: var(--ink-soft); }
+    .report-list { display: grid; gap: 14px; }
+    .report-card {
+      display: flex; align-items: center; gap: 18px; padding: 14px; border-radius: 16px;
+      background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--lost);
+    }
+    .report-card.found { border-left-color: var(--found); }
+    .report-card .thumb {
+      width: 84px; height: 84px; flex-shrink: 0; border-radius: 10px; object-fit: cover;
+      background: var(--field); display: grid; place-items: center; font-size: 12px; color: var(--ink-soft);
+    }
+    .report-card .info { flex: 1; min-width: 0; }
+    .report-card h3 { font-size: 19px; margin: 4px 0 2px; }
+    .report-card p { margin: 0 0 6px; color: var(--ink-soft); font-size: 14px; }
+    .badge { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+    .badge.lost { color: var(--lost); }
+    .badge.found { color: var(--found); }
+    .status {
+      display: inline-block; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+      background: rgba(76, 141, 255, 0.15); color: var(--tag);
+    }
+    .status.returned, .status.closed { background: rgba(142, 155, 189, 0.15); color: var(--ink-soft); }
+    .status.matched { background: rgba(47, 208, 143, 0.15); color: var(--found); }
+
+    @media (max-width: 820px) {
+      .nav-right { gap: 0; }
+      .user-name { display: none; }
+      .user-menu summary { padding: 4px; }
+      .report-card { flex-wrap: wrap; }
+      .signin-gate { padding: 28px 20px; }
+    }
   </style>
 </head>
 
@@ -354,9 +448,22 @@
   <div class="wrap">
     <nav class="nav">
       <a href="#" class="logo"><span class="logo-mark" aria-hidden="true"></span>Find and Back</a>
-      <div class="nav-links">
-        <a href="#how">How it works</a>
-        <a href="#report">Report an item</a>
+      <div class="nav-right">
+        <div class="nav-links">
+          <a href="#how">How it works</a>
+          <a href="#report">Report an item</a>
+        </div>
+        <!-- Part 5: account area (auth.js shows it once Supabase is set up) -->
+        <div class="account" hidden>
+          <button type="button" class="btn-google when-signed-out" data-signin><svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Sign in</button>
+          <details class="user-menu when-signed-in">
+            <summary><img class="avatar" alt="" referrerpolicy="no-referrer" hidden><span class="user-name"></span></summary>
+            <div class="menu">
+              <a href="#my-reports">My reports</a>
+              <button type="button" data-signout>Sign out</button>
+            </div>
+          </details>
+        </div>
       </div>
     </nav>
 
@@ -399,6 +506,13 @@
     <div class="wrap">
       <h2>Report an item</h2>
       <p class="report-intro">Pick one. The more detail you add, the better the AI can match it.</p>
+
+      <!-- Shown instead of the forms until you sign in (Part 5) -->
+      <div class="signin-gate when-signed-out">
+        <h3>Sign in to report an item</h3>
+        <p>We use your Google account so every report has a real person behind it, and so we can tell you when there's a match. We only get your name, email and profile photo.</p>
+        <button type="button" class="btn-google big" data-signin><svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Continue with Google</button>
+      </div>
 
       <!-- These two hidden radio buttons control which tab is open -->
       <input type="radio" name="tab" id="tab-lost" class="tab-radio" checked>
@@ -591,6 +705,15 @@
     </div>
   </section>
 
+  <!-- ================= MY REPORTS (Part 5) ================= -->
+  <section class="my-reports" id="my-reports" hidden>
+    <div class="wrap">
+      <h2>My reports</h2>
+      <p class="report-intro">Only you can see these.</p>
+      <div class="report-list"></div>
+    </div>
+  </section>
+
   <!-- ================= FOOTER ================= -->
   <footer>
     <div class="wrap">
@@ -770,6 +893,8 @@
           integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
   <script src="config.js"></script>
   <script src="save.js"></script>
+  <!-- Part 5: Google sign-in and "My reports" -->
+  <script src="auth.js"></script>
 
   <!-- Part 2: photo preview and form handling -->
   <script src="form.js"></script>

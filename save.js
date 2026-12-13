@@ -8,7 +8,8 @@
         re-drawing the photo also REMOVES its hidden data (EXIF), which
         can include the GPS location where the photo was taken.
      3. Uploads the photo to the private "report-photos" bucket.
-     4. Saves the report as a row in the "reports" table.
+     4. Saves the report as a row in the "reports" table. The database
+        adds your account id to it automatically (Part 5).
    form.js calls saveReport(report) when a form is submitted.
    ===================================================================== */
 
@@ -23,9 +24,9 @@ const isConfigured =
   typeof SUPABASE_PUBLISHABLE_KEY === "string" && !SUPABASE_PUBLISHABLE_KEY.startsWith("YOUR_");
 
 // "supabase" is the library loaded from the CDN; "db" is our connection to the project.
-// persistSession: false because there are no user accounts yet (that's Part 5).
+// Since Part 5 it also remembers who is signed in (between visits too).
 const db = isConfigured && window.supabase
-  ? supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } })
+  ? supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
   : null;
 
 if (!db) console.info("Supabase isn't set up yet: fill in config.js. Reports will only be shown, not saved.");
@@ -62,6 +63,10 @@ async function shrinkPhoto(file) {
 // Save one report. Returns { id } on success, throws an Error on failure.
 // ---------------------------------------------------------------------
 async function saveReport(report) {
+  // Since Part 5 you must be signed in (the database refuses otherwise)
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) throw new Error("You've been signed out. Please sign in again and resubmit.");
+
   // A random id made here, so the photo can be named after the report
   const id = crypto.randomUUID();
   let photoPath = null;
@@ -101,6 +106,9 @@ async function saveReport(report) {
 
   if (error) {
     console.error("Saving the report failed:", error);
+    // 42501 = the security rules said no. For a signed-in person that means
+    // the daily limit (10 reports a day) has been reached.
+    if (error.code === "42501") throw new Error("You've reached today's limit of 10 reports. Please try again tomorrow.");
     throw new Error("Your report couldn't be saved. Please try again in a moment.");
   }
   return { id };

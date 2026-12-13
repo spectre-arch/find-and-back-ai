@@ -19,7 +19,7 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000 in your browser. Press `Ctrl + C` in Terminal to stop the server.
 
-Files: `index.html` (page and styles), `form.js` (Part 2), `map.js` (Part 3), `save.js` + `config.js` + `supabase/setup.sql` (Part 4).
+Files: `index.html` (page and styles), `form.js` (Part 2), `map.js` (Part 3), `save.js` + `config.js` + `supabase/setup.sql` (Part 4), `auth.js` + `supabase/part5-accounts.sql` (Part 5).
 
 ## Set up Supabase (Part 4)
 
@@ -31,7 +31,20 @@ Until this is done the site still works, but reports aren't saved.
 4. Never put the **Secret key** (`sb_secret_...`) in the website or on GitHub.
 5. Submit a test report, then check **Table Editor → reports** and **Storage → report-photos**.
 
-What the database allows: the website can only *add* reports and photos. It can't read, change or delete anyone's report, so emails, locations and the private detail stay private.
+## Set up Google sign-in (Part 5)
+
+1. In Supabase **SQL Editor**, run `supabase/part5-accounts.sql` (after `setup.sql`).
+2. In [Google Cloud console](https://console.cloud.google.com) → **Google Auth Platform**: create the app (Audience: External, add yourself as a test user), add the `openid`, `userinfo.email` and `userinfo.profile` scopes, then **Clients → Create client → Web application** with:
+   - Authorized JavaScript origin: `http://localhost:8000`
+   - Authorized redirect URI: `https://<your-project-ref>.supabase.co/auth/v1/callback`
+3. In Supabase → **Authentication → Sign In / Providers → Google**: turn it on and paste the Client ID and Client secret.
+4. In Supabase → **Authentication → URL Configuration**: Site URL `http://localhost:8000`, Redirect URL `http://localhost:8000/**`.
+
+## Who can do what
+
+- Signed-out visitors can look around, but can't report anything.
+- Signed-in people can add reports (max 10 a day), see **only their own** reports and photos, and close their own reports.
+- Nobody can read, change or delete anyone else's report, so emails, locations and the private detail stay private.
 
 ## Build plan
 
@@ -41,7 +54,7 @@ The site is being built part by part:
 - [x] **Part 2:** Photo preview and form handling (JavaScript, in `form.js`)
 - [x] **Part 3:** Map with current location, pin drop, place search with suggestions, lost-area radius and a "lost between" date range (Leaflet + OpenStreetMap, in `map.js`)
 - [x] **Part 4:** Save reports and photos (Supabase): photos shrunk to 1600 px and stripped of hidden GPS data, add-only database rules
-- [ ] **Part 5:** User accounts
+- [x] **Part 5:** User accounts: Google sign-in, sign-in required to report, "My reports" list, 10 reports a day limit
 - [ ] **Part 6:** Image embeddings with SigLIP 2 (Python)
 - [ ] **Part 7:** AI service connected to the site (FastAPI)
 - [ ] **Part 8:** Matching by category, distance, date and image similarity (pgvector)
