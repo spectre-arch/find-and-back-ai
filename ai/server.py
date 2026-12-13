@@ -14,7 +14,8 @@ and this service:
   3. downloads its photo from the private photo storage,
   4. makes a photo embedding and a text embedding (name + description)
      with SigLIP 2 (the Embedder from embed.py, Part 6),
-  5. saves both in the database, ready for matching in Part 8.
+  5. saves both in the database,
+  6. (Part 8) looks for possible matches with other reports and saves them.
 
 When it starts, it also catches up on any reports saved while it was off.
 
@@ -39,6 +40,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 
 from embed import Embedder, MODEL_ID, open_photo
+import matching
 
 # ---------------------------------------------------------------------
 # Settings (from ai/.env)
@@ -51,6 +53,9 @@ ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "http://
 EMBEDDING_SIZE = 768          # must match the database columns (vector(768))
 PHOTO_BUCKET = "report-photos"
 CATCH_UP_LIMIT = 50           # reports to process at start-up, at most
+# Testing only: let your own lost and found reports match each other
+# (normally matches are only between different people). Set in ai/.env.
+ALLOW_SELF_MATCH = os.environ.get("ALLOW_SELF_MATCH", "").strip().lower() in ("1", "true", "yes")
 
 if not SUPABASE_URL.startswith(("https://", "http://")) or not SECRET_KEY or "paste" in SECRET_KEY:
     raise SystemExit("ai/.env is missing SUPABASE_URL or SUPABASE_SECRET_KEY. "
@@ -94,6 +99,8 @@ async def lifespan(app):
     state["lock"] = asyncio.Lock()        # one job at a time on the graphics chip
     state["http"] = httpx.AsyncClient(timeout=30)
     print(f"AI ready on {state['embedder'].device.upper()}. Listening for the website on port 8001.")
+    if ALLOW_SELF_MATCH:
+        print("Test mode: your own lost and found reports can match each other (ALLOW_SELF_MATCH).")
     catch_up = asyncio.create_task(embed_missing_reports())
     yield
     catch_up.cancel()
@@ -157,6 +164,78 @@ async def save_embeddings(report_id, image_row, text_row):
 
 
 # ---------------------------------------------------------------------
+# Part 8: finding and saving possible matches
+# ---------------------------------------------------------------------
+async def run_matching(report_id):
+    """Find candidates for one report, score them, save the good ones.
+    Returns how many possible matches this report now has."""
+    res = await state["http"].post(f"{SUPABASE_URL}/rest/v1/rpc/match_candidates",
+                                   json={"p_report_id": str(report_id), "p_allow_self": ALLOW_SELF_MATCH},
+                                   headers=service_headers())
+    if res.status_code != 200:
+        raise HTTPException(502, f"Couldn't search for matches ({res.status_code}): {res.text[:200]}")
+
+    scale, bias = matching.model_logits(state["embedder"])
+    keep, drop = [], []
+    for c in res.json():
+        result = matching.score_pair(c, scale, bias)
+        pair = {"lost_report_id": c["lost_id"], "found_report_id": c["found_id"]}
+        if result["show"]:
+            keep.append({**pair, "score": result["score"], "appearance": result["looks"],
+                         "place": result["place"], "timing": result["timing"],
+                         "details": result["details"],
+                         "updated_at": datetime.now(timezone.utc).isoformat()})
+        else:
+            drop.append(pair)
+
+    if keep:
+        # "Upsert": add new pairs, update the score of pairs we already had
+        # (their status, e.g. dismissed, is left as it was)
+        res = await state["http"].post(
+            f"{SUPABASE_URL}/rest/v1/matches",
+            params={"on_conflict": "lost_report_id,found_report_id"},
+            json=keep,
+            headers={**service_headers(), "Prefer": "resolution=merge-duplicates,return=minimal"})
+        if res.status_code not in (200, 201, 204):
+            raise HTTPException(502, f"Couldn't save matches ({res.status_code}): {res.text[:200]}")
+
+    # Pairs that no longer score high enough stop being suggested
+    for pair in drop:
+        await state["http"].delete(
+            f"{SUPABASE_URL}/rest/v1/matches",
+            params={"lost_report_id": f"eq.{pair['lost_report_id']}",
+                    "found_report_id": f"eq.{pair['found_report_id']}", "status": "eq.suggested"},
+            headers=service_headers())
+    return len(keep)
+
+
+async def rescore_everything():
+    """python matching.py rescore : re-run matching for every open report
+    (after changing the settings in matching.py). Prints each pair's scores."""
+    state["embedder"] = Embedder()
+    state["http"] = httpx.AsyncClient(timeout=30)
+    res = await state["http"].get(f"{SUPABASE_URL}/rest/v1/reports",
+                                  params={"status": "eq.open", "embedded_at": "not.is.null",
+                                          "type": "eq.lost", "select": "id,name"},
+                                  headers=service_headers())
+    res.raise_for_status()
+    scale, bias = matching.model_logits(state["embedder"])
+    for report in res.json():
+        cands = await state["http"].post(f"{SUPABASE_URL}/rest/v1/rpc/match_candidates",
+                                         json={"p_report_id": report["id"], "p_allow_self": ALLOW_SELF_MATCH},
+                                         headers=service_headers())
+        print(f"\nLost: {report['name']}")
+        for c in cands.json():
+            r = matching.score_pair(c, scale, bias)
+            print(f"  vs found {c['found_id'][:8]}: score {r['score']:.2f} "
+                  f"(looks {r['looks']:.2f}, place {r['place']:.2f}, timing {r['timing']:.2f})"
+                  f"{'  -> shown' if r['show'] else ''}")
+        kept = await run_matching(report["id"])
+        print(f"  {kept} possible match(es) saved")
+    await state["http"].aclose()
+
+
+# ---------------------------------------------------------------------
 # The actual AI work for one report
 # ---------------------------------------------------------------------
 async def embed_report(report):
@@ -181,7 +260,8 @@ async def embed_report(report):
                                  f"{EMBEDDING_SIZE}. Use the base SigLIP 2 model, or change the columns.")
 
     await save_embeddings(report["id"], image_row, text_row)
-    return {"has_photo": photo is not None, "seconds": round(time.time() - started, 2)}
+    found = await run_matching(report["id"])
+    return {"has_photo": photo is not None, "matches": found, "seconds": round(time.time() - started, 2)}
 
 
 async def embed_missing_reports():
@@ -199,7 +279,7 @@ async def embed_missing_reports():
         for report in waiting:
             try:
                 result = await embed_report(report)
-                print(f"  done: {report['name']} ({result['seconds']} s)")
+                print(f"  done: {report['name']} ({result['matches']} possible match(es), {result['seconds']} s)")
             except Exception as err:                 # keep going with the others
                 print(f"  skipped {report['id']}: {getattr(err, 'detail', err)}")
     except Exception as err:
@@ -237,5 +317,6 @@ async def embed_one(report_id: uuid.UUID, authorization: str = Header(default=""
 
     # 3. Run the AI and save the result
     result = await embed_report(report)
-    print(f"Embedded: {report['name']} ({'photo + text' if result['has_photo'] else 'text only'}, {result['seconds']} s)")
+    print(f"Embedded: {report['name']} ({'photo + text' if result['has_photo'] else 'text only'}, "
+          f"{result['matches']} possible match(es), {result['seconds']} s)")
     return {"status": "done", **result}

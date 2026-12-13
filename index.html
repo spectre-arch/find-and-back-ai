@@ -458,6 +458,22 @@
     .ai-status { display: inline-block; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; margin-left: 6px; }
     .ai-status.done { background: rgba(47, 208, 143, 0.15); color: var(--found); }
     .ai-status.waiting { background: rgba(255, 181, 71, 0.15); color: #ffb547; }
+    /* =========================================================
+       14. PART 8 – possible matches under a report
+       ========================================================= */
+    .report-card { flex-wrap: wrap; }
+    .match-list { flex-basis: 100%; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); display: grid; gap: 10px; }
+    .match-heading { margin: 0; font-weight: 600; font-size: 15px; color: var(--ink); }
+    .match-row { display: flex; gap: 14px; align-items: flex-start; padding: 10px; border-radius: 12px; background: var(--field); }
+    .report-card .thumb.small { width: 64px; height: 64px; }
+    .match-row h4 { margin: 4px 0 2px; font-size: 16px; }
+    .match-row p { margin: 0; font-size: 14px; color: var(--ink-soft); }
+    .match-row .match-desc { font-style: italic; margin-top: 4px; }
+    .match-pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+    .match-pill.strong { background: rgba(47, 208, 143, 0.18); color: var(--found); }
+    .match-pill.good { background: rgba(76, 141, 255, 0.18); color: var(--tag); }
+    .match-pill.possible { background: rgba(255, 181, 71, 0.15); color: #ffb547; }
+    .match-note { margin: 0; font-size: 13px; color: var(--ink-soft); }
   </style>
 </head>
 
@@ -940,25 +956,25 @@
     })();
   </script>
 
-  <!-- Our own scripts end in ?v=7. When you change one of them, raise the
+  <!-- Our own scripts end in ?v=8. When you change one of them, raise the
        number (v=7, v=8...) so browsers download the new copy instead of
        using an old one from their cache. -->
 
   <!-- Part 3: Leaflet map library, then our map code -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="map.js?v=7"></script>
+  <script src="map.js?v=8"></script>
 
   <!-- Part 4: Supabase library, your project settings, then the saving code -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
           integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
-  <script src="config.js?v=7"></script>
-  <script src="save.js?v=7"></script>
+  <script src="config.js?v=8"></script>
+  <script src="save.js?v=8"></script>
   <!-- Part 5: Google sign-in and "My reports" -->
-  <script src="auth.js?v=7"></script>
+  <script src="auth.js?v=8"></script>
 
   <!-- Part 2: photo preview and form handling -->
-  <script src="form.js?v=7"></script>
+  <script src="form.js?v=8"></script>
 
 </body>
 </html>

@@ -12,6 +12,8 @@
         status, and a button to close a report (e.g. once you get it back).
      5. (Part 5b) "Edit profile": choose the name shown on the site, and
         whether to show your Google photo or just your initial.
+     6. (Part 8) "Possible matches" under each report: reports from other
+        people that the AI thinks may be the same item.
    The database rules (supabase/part5-accounts.sql) are what really
    protect the data. This file just makes the page match them.
    ===================================================================== */
@@ -240,8 +242,15 @@
     if (error) { listEl.innerHTML = '<p class="muted">Couldn\'t load your reports. Refresh to try again.</p>'; return; }
     if (reports.length === 0) { listEl.innerHTML = '<p class="muted">You haven\'t reported anything yet.</p>'; return; }
 
-    // Photos are private, so ask for temporary links (valid 1 hour)
-    const paths = reports.map(r => r.photo_path).filter(Boolean);
+    // Part 8: possible matches for all my reports in one go. my_matches()
+    // only ever returns safe details about the other person's report.
+    const { data: matches } = await db.rpc("my_matches");
+    const matchesByReport = {};
+    for (const m of matches || []) (matchesByReport[m.my_report_id] ||= []).push(m);
+
+    // Photos are private, so ask for temporary links (valid 1 hour).
+    // That includes photos of matched reports, which the rules allow.
+    const paths = [...reports.map(r => r.photo_path), ...(matches || []).map(m => m.other_photo_path)].filter(Boolean);
     const photoUrls = {};
     if (paths.length) {
       const { data: signed } = await db.storage.from("report-photos").createSignedUrls(paths, 3600);
@@ -249,7 +258,12 @@
     }
 
     listEl.innerHTML = "";
-    for (const r of reports) listEl.appendChild(reportCard(r, photoUrls[r.photo_path]));
+    for (const r of reports) {
+      const card = reportCard(r, photoUrls[r.photo_path]);
+      const found = matchesByReport[r.id] || [];
+      if (r.status === "open" && r.embedded_at) card.appendChild(matchList(r, found, photoUrls));
+      listEl.appendChild(card);
+    }
   }
 
   function reportCard(r, photoUrl) {
@@ -301,6 +315,71 @@
       card.appendChild(close);
     }
     return card;
+  }
+
+
+  // ----- Part 8: the "Possible matches" list under a report -----
+  function matchLabel(score) {
+    if (score >= 0.8) return ["Strong match", "strong"];
+    if (score >= 0.65) return ["Good match", "good"];
+    return ["Possible match", "possible"];
+  }
+
+  function matchList(report, found, photoUrls) {
+    const box = document.createElement("div");
+    box.className = "match-list";
+    const heading = document.createElement("p");
+    heading.className = "match-heading";
+
+    if (found.length === 0) {
+      heading.textContent = report.type === "lost"
+        ? "No matches yet. We'll keep checking every new found report."
+        : "No matches yet. We'll keep checking every new lost report.";
+      box.appendChild(heading);
+      return box;
+    }
+
+    heading.textContent = `${found.length} possible match${found.length === 1 ? "" : "es"}`;
+    box.appendChild(heading);
+
+    for (const m of found) {
+      const row = document.createElement("div");
+      row.className = "match-row";
+
+      const url = photoUrls[m.other_photo_path];
+      const thumb = document.createElement(url ? "img" : "div");
+      thumb.className = "thumb small";
+      if (url) { thumb.src = url; thumb.alt = "Photo of " + m.other_name; }
+      else thumb.textContent = "No photo";
+
+      const info = document.createElement("div");
+      info.className = "info";
+      const [label, cls] = matchLabel(m.score);
+      const pill = document.createElement("span");
+      pill.className = "match-pill " + cls;
+      pill.textContent = `${label} · ${Math.round(m.score * 100)}%`;
+      const name = document.createElement("h4");
+      name.textContent = `${m.other_type === "found" ? "Found" : "Lost"}: ${m.other_name}`;
+      const when = m.other_date_from === m.other_date_to ? niceDate(m.other_date_from)
+                 : `${niceDate(m.other_date_from)} – ${niceDate(m.other_date_to)}`;
+      const meta = document.createElement("p");
+      meta.textContent = [when, m.other_place, `about ${m.distance_km} km from your pin`].filter(Boolean).join(" · ");
+      info.append(pill, name, meta);
+      if (m.other_description) {
+        const desc = document.createElement("p");
+        desc.className = "match-desc";
+        desc.textContent = `"${m.other_description}"`;
+        info.appendChild(desc);
+      }
+      row.append(thumb, info);
+      box.appendChild(row);
+    }
+
+    const note = document.createElement("p");
+    note.className = "match-note";
+    note.textContent = "Contact details stay hidden for now. Claiming an item and proving it's yours comes next.";
+    box.appendChild(note);
+    return box;
   }
 
   // form.js announces each saved report, so the list updates straight away

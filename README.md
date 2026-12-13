@@ -60,7 +60,7 @@ The site is being built part by part:
 - [x] **Part 5:** User accounts: Google sign-in, sign-in required to report, "My reports" list, 10 reports a day limit, Edit profile (display name, photo or initial)
 - [x] **Part 6:** Image embeddings with SigLIP 2 (Python, in `ai/`): tested 6 of 6 correct on real photos (same item ~0.86, different ~0.48)
 - [x] **Part 7:** AI service connected to the site (FastAPI, `ai/server.py`): embeddings saved automatically after each report
-- [ ] **Part 8:** Matching by category, distance, date and image similarity (pgvector)
+- [x] **Part 8:** Matching by category, distance, date and image similarity (pgvector + `ai/matching.py`): first real match scored 98%
 - [ ] **Part 9:** Owner verification, notifications, privacy blurring
 - [ ] **Part 10:** Deploy
 
@@ -87,6 +87,16 @@ From Terminal (inside `ai`, after `source .venv/bin/activate`): `python embed.py
 3. Keep both windows open while using the site: **Start website.command** (port 8000) and **ai/start-ai.command** (port 8001). Check the AI at http://localhost:8001/health.
 
 `ai/.env` holds the secret key and is in `.gitignore`. Never put that key in the website or on GitHub.
+
+## Matching (Part 8)
+
+After the AI fingerprints a report, it looks for **possible matches** among open reports of the opposite kind (lost ↔ found):
+
+- **Filters:** same category ("Other" matches anything), found on or after the lost dates (up to 60 days later), areas within 30 km, and a different person.
+- **Score (0–100%):** looks 65% (photo vs photo, description vs photo, description vs description), place 25%, timing 10%. Pairs from 55% up (that also look alike enough) are saved.
+- People see them under each report in **My reports** as Strong / Good / Possible match, with the other item's photo, name, date, rough area and distance, but **no** email, exact location or private detail.
+
+Setup: run `supabase/part8-matching.sql` in the SQL Editor. To test with one account, add `ALLOW_SELF_MATCH=true` to `ai/.env` (lets your own lost and found reports match); remove it before going live. Tuning lives at the top of `ai/matching.py`; `python matching.py rescore` re-scores every open report.
 
 ## Map services
 
