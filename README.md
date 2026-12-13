@@ -10,14 +10,14 @@ A lost-and-found website where people upload photos of things they lost or found
 
 ## Run it
 
-Open `index.html` in any browser. No install needed yet.
+Open `index.html` in any browser. No install needed yet. Keep `form.js` in the same folder.
 
 ## Build plan
 
 The site is being built part by part:
 
 - [x] **Part 1:** Page layout, Lost / Found report forms, pixel borders and radar background (HTML, CSS, JavaScript)
-- [ ] **Part 2:** Photo preview and form handling (JavaScript)
+- [x] **Part 2:** Photo preview and form handling (JavaScript, in `form.js`)
 - [ ] **Part 3:** Map with current location and pin drop (Leaflet)
 - [ ] **Part 4:** Save reports and photos (Supabase)
 - [ ] **Part 5:** User accounts
