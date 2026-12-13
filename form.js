@@ -9,6 +9,7 @@
      4. When everything is fine, collects the answers into one "report"
         object and shows a summary card.
    Nothing is saved yet. Saving to a database comes in Part 4.
+   Part 3 added: the map location check, and a "lost between" date range.
    ===================================================================== */
 
 const MAX_PHOTO_MB = 10;                       // biggest photo we accept
@@ -126,6 +127,11 @@ function setupDropzone(zone) {
 function checkField(input) {
   const value = input.value.trim();
 
+  // The map stores the chosen spot in a hidden "lat" field (see map.js)
+  if (input.type === "hidden" && input.name === "lat") {
+    return value ? "" : "Please mark the spot on the map: tap it, search for the place, or use your location.";
+  }
+
   if (input.type === "file") {
     if (input.required && input.files.length === 0) return "Please add a photo. It's what the AI uses to find a match.";
     return input.files[0] ? checkPhoto(input.files[0]) : "";
@@ -140,6 +146,10 @@ function checkField(input) {
 
   if (input.type === "email" && input.validity.typeMismatch) return "That doesn't look like an email address.";
   if (input.type === "date" && value > todayString()) return "The date can't be in the future.";
+  if (input.name === "dateTo") {
+    const from = input.form.querySelector('[name="dateFrom"]').value;
+    if (from && value < from) return "The latest day can't be before the earliest day.";
+  }
   if (input.name === "name" && value.length > 0 && value.length < 2) return "Please write a little more.";
 
   return "";
@@ -148,12 +158,23 @@ function checkField(input) {
 // Checks the whole form. Returns true if everything is fine.
 function checkForm(form) {
   let firstBad = null;
-  for (const input of form.querySelectorAll("input:not([type=radio]), select, textarea")) {
+  // Fields we check: normal inputs, dropdowns, text boxes, the photo, and the
+  // map's hidden "lat" field. (Not the tab radios, the radius slider, the
+  // place search box, or the other hidden map fields.)
+  const fields = form.querySelectorAll(
+    'input:not([type=radio]):not([type=hidden]):not([type=range]):not([type=search]), select, textarea, input[type=hidden][name="lat"]');
+  for (const input of fields) {
     const message = checkField(input);
     showError(input, message);
     if (message && !firstBad) firstBad = input;
   }
-  if (firstBad) firstBad.focus();   // jump to the first thing that needs fixing
+  if (firstBad) {
+    // Jump to the first thing that needs fixing. A hidden field can't be
+    // focused, so for the map we focus the map itself.
+    const target = firstBad.type === "hidden" ? firstBad.closest(".field").querySelector(".map") : firstBad;
+    target.focus();
+    target.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
   return !firstBad;
 }
 
@@ -174,10 +195,18 @@ function collectReport(form, type) {
     category: data.category,
     description: (data.description || "").trim(),
     secret: (data.secret || "").trim(),     // only on the found form
-    date: data.date,
+    // Lost reports have a range ("lost between"), found reports one day.
+    // Both are stored as a range so the matching in Part 8 can treat them the same way.
+    dateFrom: data.dateFrom || data.date,
+    dateTo: data.dateTo || data.date,
     contact: data.contact.trim(),
     photo,                                  // the actual image file (or null)
-    location: null,                         // filled in by the map in Part 3
+    location: {                             // from the map (map.js)
+      lat: Number(data.lat),
+      lng: Number(data.lng),
+      radius: Number(data.radius) || 0,     // lost: "somewhere within X metres". found: 0 = exact spot
+      place: data.place || ""               // readable address, if we found one
+    },
     createdAt: new Date().toISOString()
   };
 }
@@ -188,10 +217,15 @@ function showSummary(form, report, photoUrl) {
   card.setAttribute("tabindex", "-1");      // lets us move keyboard focus to it
 
   const title = report.type === "lost" ? "Your lost report is ready" : "Thanks for reporting what you found";
+  const niceDate = d => new Date(d + "T00:00").toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  const loc = report.location;
+  const where = (loc.place || `${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}`) +
+    (loc.radius ? ` (within ${loc.radius >= 1000 ? loc.radius / 1000 + " km" : loc.radius + " m"})` : "");
   const rows = [
     ["Item", report.name],
     ["Category", report.category],
-    ["Date", new Date(report.date + "T00:00").toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })],
+    ["Date", report.dateFrom === report.dateTo ? niceDate(report.dateFrom) : `${niceDate(report.dateFrom)} to ${niceDate(report.dateTo)}`],
+    ["Where", where],
     ["Email", report.contact]
   ];
   if (report.description) rows.push(["Description", report.description]);
@@ -225,6 +259,7 @@ function showSummary(form, report, photoUrl) {
     card.remove();
     form.reset();
     form.querySelectorAll(".dropzone").forEach(zone => zone.clearPhoto());
+    if (form.resetMap) form.resetMap();
     form.querySelectorAll(".field").forEach(f => f.classList.remove("invalid"));
     form.querySelectorAll(".error-msg").forEach(p => (p.textContent = ""));
     setDateLimits(form);
@@ -242,9 +277,20 @@ function showSummary(form, report, photoUrl) {
 // ---------------------------------------------------------------------
 
 function setDateLimits(form) {
-  const date = form.querySelector('input[type="date"]');
-  date.max = todayString();                 // the date picker greys out future days
-  if (!date.value) date.value = todayString();
+  for (const date of form.querySelectorAll('input[type="date"]')) {
+    date.max = todayString();               // the date picker greys out future days
+    if (!date.value) date.value = todayString();
+  }
+  // "Lost between" range: the latest day can't be picked before the earliest day
+  const from = form.querySelector('[name="dateFrom"]');
+  const to = form.querySelector('[name="dateTo"]');
+  if (from && to) {
+    to.min = from.value;
+    from.addEventListener("change", () => {
+      to.min = from.value;
+      if (to.value && to.value < from.value) to.value = from.value;
+    });
+  }
 }
 
 function setupForm(form, type) {
@@ -258,6 +304,11 @@ function setupForm(form, type) {
     const field = e.target.closest(".field");
     if (field && field.classList.contains("invalid") && e.target.type !== "file") {
       showError(e.target, checkField(e.target));
+    }
+    // Changing the earliest day can fix (or break) the latest day
+    if (e.target.name === "dateFrom") {
+      const to = form.querySelector('[name="dateTo"]');
+      if (to.closest(".field").classList.contains("invalid")) showError(to, checkField(to));
     }
   });
 

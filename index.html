@@ -10,6 +10,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 
+  <!-- Leaflet: the free map library used in Part 3 -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+
   <style>
     /* =========================================================
        1. DESIGN TOKENS – every color and font is set here once
@@ -178,17 +182,6 @@
     .dropzone strong { display: block; font-size: 17px; }
     .dropzone span { color: var(--ink-soft); font-size: 15px; }
 
-    /* Map placeholder until Part 3 */
-    .map-placeholder {
-      height: 190px; border-radius: 14px; display: grid; place-items: center; text-align: center;
-      color: var(--ink-soft); font-size: 15px;
-      background:
-        linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 28px 28px,
-        linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 28px 28px,
-        var(--field);
-    }
-    .map-placeholder b { color: var(--ink); }
-
     .private {
       background: rgba(76, 141, 255, 0.1); border-left: 4px solid var(--blue);
       padding: 14px 16px; border-radius: 8px; font-size: 15px;
@@ -284,6 +277,64 @@
     .form-panel[hidden] { display: none !important; }
     #tab-found:checked ~ .panels .success.lost,
     #tab-lost:checked  ~ .panels .success.found { display: none; }
+    /* =========================================================
+       11. PART 3 – map, location search, radius slider
+       ========================================================= */
+    .map-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .map-search {
+      flex: 1; min-width: 200px; padding: 11px 14px; font: inherit; font-size: 15px; color: var(--ink);
+      background: var(--field); border: 1.5px solid var(--line); border-radius: 10px; color-scheme: dark;
+    }
+    .map-search:focus { outline: none; border-color: var(--blue); }
+    .btn-small {
+      padding: 10px 16px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+      background: transparent; color: var(--ink); border: 1.5px solid var(--line);
+    }
+    .btn-small:hover { border-color: var(--blue); color: var(--blue); }
+    .btn-small:disabled { opacity: 0.6; cursor: wait; }
+
+    /* Search box with a suggestion list that drops down over the map */
+    .search-box { position: relative; flex: 1; min-width: 220px; display: flex; }
+    .map-results {
+      position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 1000;   /* above the map */
+      list-style: none; margin: 0; padding: 6px; max-height: 320px; overflow-y: auto;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+    }
+    .map-results [role="option"] {
+      display: grid; gap: 1px; padding: 9px 12px; border-radius: 8px; cursor: pointer;
+    }
+    .map-results [role="option"] b { font-weight: 600; font-size: 15px; }
+    .map-results [role="option"] small { color: var(--ink-soft); font-size: 13px; }
+    .map-results [role="option"]:hover,
+    .map-results [aria-selected="true"] { background: rgba(76, 141, 255, 0.16); }
+    .map-results .empty { padding: 9px 12px; color: var(--ink-soft); font-size: 14px; }
+
+    /* z-index 0 keeps all the map's layers (zoom buttons etc.) underneath the suggestion list */
+    .map { position: relative; z-index: 0; height: 340px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--field); }
+    .field.invalid .map { border-color: var(--lost); }
+    .map-status { margin: 8px 0 0; font-size: 14px; color: var(--ink-soft); }
+
+    .radius-row { margin-top: 16px; }
+    .radius-control { display: flex; align-items: center; gap: 14px; }
+    .radius-control input { flex: 1; accent-color: var(--lost); }
+    .radius-control output { min-width: 60px; text-align: right; font-weight: 600; }
+
+    /* Dark-theme the map's zoom buttons and credits line */
+    .leaflet-container { font-family: var(--font-body); }
+    .leaflet-bar a { background: var(--surface); color: var(--ink); border-bottom-color: var(--line); }
+    .leaflet-bar a:hover { background: var(--field); color: var(--ink); }
+    .leaflet-control-attribution { background: rgba(7, 11, 20, 0.8) !important; color: var(--ink-soft); }
+    .leaflet-control-attribution a { color: var(--tag-dark); }
+    /* Slightly darken the map tiles so they sit well on the dark page */
+    .map .leaflet-tile-pane { filter: brightness(0.85) saturate(0.85); }
+
+    /* Warning shown when the page is opened as a file instead of through a local server */
+    .file-warning {
+      position: relative; z-index: 60; background: #3a2a05; color: #ffe3a3; border-bottom: 1px solid #6b4f12;
+      padding: 12px 24px; font-size: 15px; text-align: center;
+    }
+    .file-warning code { background: rgba(0,0,0,0.35); padding: 2px 6px; border-radius: 4px; }
   </style>
 </head>
 
@@ -406,18 +457,43 @@
           </div>
 
           <div class="field">
-            <label for="lost-date">When did you lose it?</label>
-            <input type="date" id="lost-date" name="date" required>
+            <label for="lost-date-from">Lost between <span class="hint">(earliest day)</span></label>
+            <input type="date" id="lost-date-from" name="dateFrom" required>
           </div>
 
           <div class="field">
+            <label for="lost-date-to">and <span class="hint">(latest day)</span></label>
+            <input type="date" id="lost-date-to" name="dateTo" required>
+          </div>
+
+          <div class="field full">
             <label for="lost-contact">Your email</label>
             <input type="email" id="lost-contact" name="contact" placeholder="you@example.com" required>
           </div>
 
-          <div class="field full">
-            <label>Where did you lose it?</label>
-            <div class="map-placeholder"><div><b>Map goes here in Part 3</b><br>You'll pin the spot or use your current location.</div></div>
+          <div class="field full map-field" data-map="lost">
+            <label id="lost-map-label">Where did you lose it? <span class="hint">(tap the map to drop a pin, then drag it to adjust)</span></label>
+            <div class="map-tools">
+              <div class="search-box">
+                <input type="search" class="map-search" placeholder="Search a place, e.g. India Gate" aria-label="Search for a place"
+                       role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lost-places" autocomplete="off">
+                <ul class="map-results" id="lost-places" role="listbox" aria-label="Matching places" hidden></ul>
+              </div>
+              <button type="button" class="btn-small map-locate">Use my location</button>
+            </div>
+            <div class="map" tabindex="0" role="application" aria-labelledby="lost-map-label"></div>
+            <p class="map-status" aria-live="polite">No spot chosen yet.</p>
+            <div class="radius-row">
+              <label for="lost-radius">How sure are you about the spot? <span class="hint">(it was somewhere inside the circle)</span></label>
+              <div class="radius-control">
+                <input type="range" id="lost-radius" name="radius" min="100" max="5000" step="100" value="500">
+                <output for="lost-radius">500 m</output>
+              </div>
+            </div>
+            <!-- The chosen spot is stored in these hidden fields so the form can send it -->
+            <input type="hidden" name="lat">
+            <input type="hidden" name="lng">
+            <input type="hidden" name="place">
           </div>
 
           <div class="submit-row full">
@@ -484,9 +560,23 @@
             <input type="email" id="found-contact" name="contact" placeholder="you@example.com" required>
           </div>
 
-          <div class="field full">
-            <label>Where did you find it?</label>
-            <div class="map-placeholder"><div><b>Map goes here in Part 3</b><br>You'll pin the spot or use your current location.</div></div>
+          <div class="field full map-field" data-map="found">
+            <label id="found-map-label">Where did you find it? <span class="hint">(tap the map to drop a pin, then drag it to adjust)</span></label>
+            <div class="map-tools">
+              <div class="search-box">
+                <input type="search" class="map-search" placeholder="Search a place, e.g. India Gate" aria-label="Search for a place"
+                       role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="found-places" autocomplete="off">
+                <ul class="map-results" id="found-places" role="listbox" aria-label="Matching places" hidden></ul>
+              </div>
+              <button type="button" class="btn-small map-locate">Use my location</button>
+            </div>
+            <div class="map" tabindex="0" role="application" aria-labelledby="found-map-label"></div>
+            <p class="map-status" aria-live="polite">No spot chosen yet.</p>
+            <input type="hidden" name="radius" value="0">
+            <!-- The chosen spot is stored in these hidden fields so the form can send it -->
+            <input type="hidden" name="lat">
+            <input type="hidden" name="lng">
+            <input type="hidden" name="place">
           </div>
 
           <div class="submit-row full">
@@ -666,6 +756,11 @@
       window.addEventListener("resize", () => { setup(); if (reduceMotion) requestAnimationFrame(draw); });
     })();
   </script>
+
+  <!-- Part 3: Leaflet map library, then our map code -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="map.js"></script>
 
   <!-- Part 2: photo preview and form handling -->
   <script src="form.js"></script>
