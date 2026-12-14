@@ -15,7 +15,9 @@ and this service:
   4. makes a photo embedding and a text embedding (name + description)
      with SigLIP 2 (the Embedder from embed.py, Part 6),
   5. saves both in the database,
-  6. (Part 8) looks for possible matches with other reports and saves them.
+  6. (Part 8) looks for possible matches with other reports and saves them,
+  7. (Part 9) makes a pixelated preview of the photo. Matched people see
+     only the preview until the finder accepts the owner's claim.
 
 When it starts, it also catches up on any reports saved while it was off.
 
@@ -148,13 +150,69 @@ async def download_photo(path):
     return res.content
 
 
-async def save_embeddings(report_id, image_row, text_row):
+# ---------------------------------------------------------------------
+# Part 9: pixelated previews
+# ---------------------------------------------------------------------
+PREVIEW_BLOCKS = 22   # the preview is this many "pixels" across: enough to
+                      # recognise colour and shape, not to read card numbers
+
+
+def make_preview(photo):
+    """Shrink to a tiny image, then blow it up again with hard edges.
+    This really throws the detail away (it isn't a filter that can be undone)."""
+    from PIL import Image
+    small = photo.copy()
+    small.thumbnail((PREVIEW_BLOCKS, PREVIEW_BLOCKS), Image.Resampling.BOX)
+    scale = max(1, 360 // max(small.size))
+    big = small.resize((small.width * scale, small.height * scale), Image.Resampling.NEAREST)
+    out = io.BytesIO()
+    big.save(out, "JPEG", quality=85)
+    return out.getvalue()
+
+
+async def upload_preview(report_id, photo):
+    path = f"reports/{report_id}.preview.jpg"
+    res = await state["http"].post(f"{SUPABASE_URL}/storage/v1/object/{PHOTO_BUCKET}/{path}",
+                                   content=make_preview(photo),
+                                   headers={**service_headers(), "Content-Type": "image/jpeg", "x-upsert": "true"})
+    if res.status_code not in (200, 201):
+        raise HTTPException(502, f"Couldn't save the preview ({res.status_code}): {res.text[:200]}")
+    return path
+
+
+async def add_missing_previews():
+    """At start-up: make previews for photos that don't have one yet
+    (reports saved before Part 9)."""
+    res = await state["http"].get(f"{SUPABASE_URL}/rest/v1/reports",
+                                  params={"photo_path": "not.is.null", "preview_path": "is.null",
+                                          "select": "id,photo_path", "limit": str(CATCH_UP_LIMIT)},
+                                  headers=service_headers())
+    if res.status_code != 200:
+        print(f"Preview catch-up couldn't run ({res.status_code})")
+        return
+    for report in res.json():
+        try:
+            photo = open_photo(io.BytesIO(await download_photo(report["photo_path"])))
+            path = await upload_preview(report["id"], photo)
+            saved = await state["http"].patch(f"{SUPABASE_URL}/rest/v1/reports", params={"id": f"eq.{report['id']}"},
+                                              json={"preview_path": path},
+                                              headers={**service_headers(), "Prefer": "return=minimal"})
+            if saved.status_code not in (200, 204):
+                raise HTTPException(502, f"couldn't save the preview link ({saved.status_code})")
+            print(f"  preview made for {report['id'][:8]}")
+        except Exception as err:
+            print(f"  preview skipped for {report['id'][:8]}: {getattr(err, 'detail', err)}")
+
+
+async def save_embeddings(report_id, image_row, text_row, preview_path=None):
     body = {
         "image_embedding": as_vector(image_row) if image_row is not None else None,
         "text_embedding": as_vector(text_row),
         "embedded_at": datetime.now(timezone.utc).isoformat(),
         "embed_model": MODEL_ID,
     }
+    if preview_path:
+        body["preview_path"] = preview_path
     res = await state["http"].patch(f"{SUPABASE_URL}/rest/v1/reports",
                                     params={"id": f"eq.{report_id}"},
                                     json=body,
@@ -259,7 +317,8 @@ async def embed_report(report):
         raise HTTPException(500, f"The model makes {len(text_row)} numbers but the database expects "
                                  f"{EMBEDDING_SIZE}. Use the base SigLIP 2 model, or change the columns.")
 
-    await save_embeddings(report["id"], image_row, text_row)
+    preview_path = await upload_preview(report["id"], photo) if photo is not None else None
+    await save_embeddings(report["id"], image_row, text_row, preview_path)
     found = await run_matching(report["id"])
     return {"has_photo": photo is not None, "matches": found, "seconds": round(time.time() - started, 2)}
 
@@ -267,6 +326,7 @@ async def embed_report(report):
 async def embed_missing_reports():
     """At start-up: process reports saved while this service was off."""
     try:
+        await add_missing_previews()
         res = await state["http"].get(
             f"{SUPABASE_URL}/rest/v1/reports",
             params={"embedded_at": "is.null", "order": "created_at.asc", "limit": str(CATCH_UP_LIMIT),
@@ -283,7 +343,7 @@ async def embed_missing_reports():
             except Exception as err:                 # keep going with the others
                 print(f"  skipped {report['id']}: {getattr(err, 'detail', err)}")
     except Exception as err:
-        print(f"Catch-up couldn't run: {err}")
+        print(f"Catch-up couldn't run: {getattr(err, 'detail', None) or repr(err)}")
 
 
 # ---------------------------------------------------------------------

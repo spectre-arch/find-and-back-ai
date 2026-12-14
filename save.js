@@ -107,8 +107,8 @@ async function saveReport(report) {
   if (error) {
     console.error("Saving the report failed:", error);
     // 42501 = the security rules said no. For a signed-in person that means
-    // the daily limit (10 reports a day) has been reached.
-    if (error.code === "42501") throw new Error("You've reached today's limit of 10 reports. Please try again tomorrow.");
+    // the daily report limit (set in the app_settings table) has been reached.
+    if (error.code === "42501") throw new Error("You've reached today's report limit. Please try again tomorrow.");
     throw new Error("Your report couldn't be saved. Please try again in a moment.");
   }
   // 3. Ask the AI service (Part 7) to process the report. We don't wait for

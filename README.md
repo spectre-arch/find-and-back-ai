@@ -19,7 +19,7 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000 in your browser. Press `Ctrl + C` in Terminal to stop the server.
 
-Files: `index.html` (page and styles), `form.js` (Part 2), `map.js` (Part 3), `save.js` + `config.js` + `supabase/setup.sql` (Part 4), `auth.js` + `supabase/part5-accounts.sql` + `supabase/part5b-profiles.sql` (Part 5).
+Files: `index.html` (page and styles), `form.js` (Part 2), `map.js` (Part 3), `save.js` + `config.js` + `supabase/setup.sql` (Part 4), `auth.js` + `supabase/part5-accounts.sql` + `supabase/part5b-profiles.sql` (Part 5), `matches.js` (Parts 8–9).
 
 To start the site without typing commands, double-click **`Start website.command`** (first time: right-click → Open).
 
@@ -61,7 +61,7 @@ The site is being built part by part:
 - [x] **Part 6:** Image embeddings with SigLIP 2 (Python, in `ai/`): tested 6 of 6 correct on real photos (same item ~0.86, different ~0.48)
 - [x] **Part 7:** AI service connected to the site (FastAPI, `ai/server.py`): embeddings saved automatically after each report
 - [x] **Part 8:** Matching by category, distance, date and image similarity (pgvector + `ai/matching.py`): first real match scored 98%
-- [ ] **Part 9:** Owner verification, notifications, privacy blurring
+- [x] **Part 9:** Owner verification (claims), private chat with owner/finder sides, notification bell, pixelated privacy previews, adjustable limits and trusted accounts
 - [ ] **Part 10:** Deploy
 
 ## Tech stack
@@ -97,6 +97,27 @@ After the AI fingerprints a report, it looks for **possible matches** among open
 - People see them under each report in **My reports** as Strong / Good / Possible match, with the other item's photo, name, date, rough area and distance, but **no** email, exact location or private detail.
 
 Setup: run `supabase/part8-matching.sql` in the SQL Editor. To test with one account, add `ALLOW_SELF_MATCH=true` to `ai/.env` (lets your own lost and found reports match); remove it before going live. Tuning lives at the top of `ai/matching.py`; `python matching.py rescore` re-scores every open report.
+
+## Claiming, chat and notifications (Part 9)
+
+1. **Claim:** under a match, the owner of the lost report clicks **This is mine** and describes something only the real owner would know (or **Not mine**).
+2. **Check:** the finder sees that answer next to their own private detail and chooses **Yes, it's theirs** or **No, doesn't match**.
+3. **Chat:** once accepted, the two can chat privately on the site to arrange the handover (messages appear instantly). Emails are never shown, only display names. A safety tip sits at the top of every chat.
+4. **Returned:** either person clicks **I got it back / Handed it back**, which closes both reports and the chat.
+
+**Privacy previews:** until a claim is accepted, matched people only see a pixelated preview of the other photo (made by the AI service), so card numbers or names in a photo can't be read or copied. The full photo is only released after acceptance, enforced by the database.
+
+**Bell:** new matches, claims, decisions, new messages and returns show up under the bell in the top bar.
+
+Setup: run `supabase/part9-claims.sql` in the SQL Editor, then restart `ai/start-ai.command` (it makes previews for existing photos). Safety limits (adjustable, see below): 5 claims per person per day, 30 chat messages per 10 minutes, claims 10–500 characters.
+
+### Limits and trusted accounts (Part 9b)
+
+Anti-spam limits are **per person** and live in the **`app_settings`** table (Supabase → Table Editor), so you can change them without touching code: `reports_per_day` (10), `claims_per_day` (5), `messages_per_10min` (30).
+
+For an organisation such as a campus or mall lost-and-found desk: Table Editor → **profiles** → find their account → tick **`is_trusted`** and set **`trusted_label`** (e.g. "Campus Security Desk"). Trusted accounts use the `trusted_…` limits (500 / 100 / 300), and people matched with them see **"✓ Verified: Campus Security Desk"**. Nobody can mark themselves as trusted. Run `supabase/part9b-trusted.sql` after `part9-claims.sql`, then `supabase/part9c-chat-sides.sql` (records whether each chat message came from the owner or the finder).
+
+Email notifications come with Part 10 (they need a sending service and a domain).
 
 ## Map services
 

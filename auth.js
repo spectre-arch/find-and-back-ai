@@ -12,8 +12,8 @@
         status, and a button to close a report (e.g. once you get it back).
      5. (Part 5b) "Edit profile": choose the name shown on the site, and
         whether to show your Google photo or just your initial.
-     6. (Part 8) "Possible matches" under each report: reports from other
-        people that the AI thinks may be the same item.
+     6. (Parts 8-9) loads your matches and hands them to matches.js, which
+        draws them and handles claims, the chat and the bell.
    The database rules (supabase/part5-accounts.sql) are what really
    protect the data. This file just makes the page match them.
    ===================================================================== */
@@ -92,7 +92,12 @@
     myReports.hidden = !user;
     window.currentUserEmail = user ? user.email || "" : "";   // form.js uses this after "Report another item"
 
-    if (!user) { listEl.innerHTML = ""; currentUser = null; profile = null; return; }
+    if (!user) {
+      listEl.innerHTML = ""; currentUser = null; profile = null;
+      if (window.stopBell) window.stopBell();
+      return;
+    }
+    if (window.startBell) window.startBell(user);
 
     // Show the Google name straight away, then the chosen profile once it loads
     const meta = user.user_metadata || {};
@@ -261,7 +266,9 @@
     for (const r of reports) {
       const card = reportCard(r, photoUrls[r.photo_path]);
       const found = matchesByReport[r.id] || [];
-      if (r.status === "open" && r.embedded_at) card.appendChild(matchList(r, found, photoUrls));
+      // The match list, claims and chat live in matches.js (Parts 8-9)
+      if (r.status === "open" && r.embedded_at && window.renderMatchList)
+        card.appendChild(window.renderMatchList(r, found, photoUrls, loadMyReports));
       listEl.appendChild(card);
     }
   }
@@ -317,70 +324,6 @@
     return card;
   }
 
-
-  // ----- Part 8: the "Possible matches" list under a report -----
-  function matchLabel(score) {
-    if (score >= 0.8) return ["Strong match", "strong"];
-    if (score >= 0.65) return ["Good match", "good"];
-    return ["Possible match", "possible"];
-  }
-
-  function matchList(report, found, photoUrls) {
-    const box = document.createElement("div");
-    box.className = "match-list";
-    const heading = document.createElement("p");
-    heading.className = "match-heading";
-
-    if (found.length === 0) {
-      heading.textContent = report.type === "lost"
-        ? "No matches yet. We'll keep checking every new found report."
-        : "No matches yet. We'll keep checking every new lost report.";
-      box.appendChild(heading);
-      return box;
-    }
-
-    heading.textContent = `${found.length} possible match${found.length === 1 ? "" : "es"}`;
-    box.appendChild(heading);
-
-    for (const m of found) {
-      const row = document.createElement("div");
-      row.className = "match-row";
-
-      const url = photoUrls[m.other_photo_path];
-      const thumb = document.createElement(url ? "img" : "div");
-      thumb.className = "thumb small";
-      if (url) { thumb.src = url; thumb.alt = "Photo of " + m.other_name; }
-      else thumb.textContent = "No photo";
-
-      const info = document.createElement("div");
-      info.className = "info";
-      const [label, cls] = matchLabel(m.score);
-      const pill = document.createElement("span");
-      pill.className = "match-pill " + cls;
-      pill.textContent = `${label} · ${Math.round(m.score * 100)}%`;
-      const name = document.createElement("h4");
-      name.textContent = `${m.other_type === "found" ? "Found" : "Lost"}: ${m.other_name}`;
-      const when = m.other_date_from === m.other_date_to ? niceDate(m.other_date_from)
-                 : `${niceDate(m.other_date_from)} – ${niceDate(m.other_date_to)}`;
-      const meta = document.createElement("p");
-      meta.textContent = [when, m.other_place, `about ${m.distance_km} km from your pin`].filter(Boolean).join(" · ");
-      info.append(pill, name, meta);
-      if (m.other_description) {
-        const desc = document.createElement("p");
-        desc.className = "match-desc";
-        desc.textContent = `"${m.other_description}"`;
-        info.appendChild(desc);
-      }
-      row.append(thumb, info);
-      box.appendChild(row);
-    }
-
-    const note = document.createElement("p");
-    note.className = "match-note";
-    note.textContent = "Contact details stay hidden for now. Claiming an item and proving it's yours comes next.";
-    box.appendChild(note);
-    return box;
-  }
 
   // form.js announces each saved report, so the list updates straight away
   document.addEventListener("report:saved", loadMyReports);

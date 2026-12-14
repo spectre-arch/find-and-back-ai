@@ -474,6 +474,71 @@
     .match-pill.good { background: rgba(76, 141, 255, 0.18); color: var(--tag); }
     .match-pill.possible { background: rgba(255, 181, 71, 0.15); color: #ffb547; }
     .match-note { margin: 0; font-size: 13px; color: var(--ink-soft); }
+    /* =========================================================
+       15. PART 9 – claims, chat, notifications, blurred previews
+       ========================================================= */
+    .thumb.pixelated { image-rendering: pixelated; }
+    .match-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+    .btn-small.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn-small.primary:hover { color: #fff; filter: brightness(1.1); }
+    .match-state { margin: 0; font-size: 14px; color: var(--ink-soft); flex-basis: 100%; }
+    .match-state.strong { color: var(--ink); font-weight: 600; }
+    .quote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--blue); background: rgba(76, 141, 255, 0.08);
+             border-radius: 6px; color: var(--ink) !important; font-size: 15px !important; overflow-wrap: anywhere; flex-basis: 100%; }
+    .quote.mine { border-left-color: var(--found); background: rgba(47, 208, 143, 0.08); }
+    .quote-label { margin: 8px 0 2px !important; font-size: 12px !important; text-transform: uppercase; letter-spacing: 0.06em; }
+    .review { flex-basis: 100%; }
+    .claim-dialog, .chat-dialog {
+      width: min(520px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 20px;
+      background: var(--surface); color: var(--ink); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+    }
+    .claim-dialog::backdrop, .chat-dialog::backdrop { background: rgba(3, 6, 12, 0.7); }
+    .claim-dialog textarea, .chat-form textarea {
+      width: 100%; resize: vertical; font: inherit; font-size: 15px; color: var(--ink); background: var(--field);
+      border: 1.5px solid var(--line); border-radius: 12px; padding: 12px;
+    }
+    .chat-dialog { display: none; }
+    .chat-dialog[open] { display: grid; grid-template-rows: auto auto 1fr auto auto; height: min(640px, calc(100vh - 48px)); }
+    .chat-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 20px 8px; }
+    .chat-head h3 { margin: 0; font-size: 18px; }
+    .chat-tip { margin: 0 20px 10px; padding: 10px 12px; border-radius: 10px; font-size: 13px;
+                background: rgba(255, 181, 71, 0.1); color: #ffcf85; }
+    .chat-messages { overflow-y: auto; padding: 10px 20px; display: flex; flex-direction: column; gap: 8px; }
+    .chat-empty { color: var(--ink-soft); font-size: 14px; text-align: center; margin: auto 0; }
+    .bubble { max-width: 78%; padding: 8px 12px 6px; border-radius: 14px; }
+    .bubble p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; }
+    .bubble .who { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.03em; opacity: 0.75; margin-bottom: 2px; }
+    .bubble .time { display: block; font-size: 11px; opacity: 0.7; margin-top: 2px; text-align: right; }
+    .bubble.mine { align-self: flex-end; background: var(--blue); color: #fff; border-bottom-right-radius: 4px; }
+    .bubble.theirs { align-self: flex-start; background: var(--field); border-bottom-left-radius: 4px; }
+    .chat-form { display: flex; gap: 10px; align-items: flex-end; padding: 12px 20px 6px; border-top: 1px solid var(--line); }
+    .chat-form textarea { resize: none; }
+    .chat-dialog > .form-error { margin: 0 20px 12px; }
+
+    .bell-wrap { position: relative; }
+    .bell { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+            background: transparent; color: var(--ink); border: 1px solid var(--line); cursor: pointer; }
+    .bell:hover { border-color: var(--blue); }
+    .bell-count { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+                  background: var(--lost); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+    .bell-count[hidden] { display: none; }
+    .bell-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 120; width: min(360px, calc(100vw - 32px));
+                  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 8px;
+                  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5); }
+    .bell-title { margin: 6px 10px 8px; font-weight: 700; }
+    .bell-list { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; }
+    .bell-list button { display: grid; grid-template-columns: 12px 1fr; column-gap: 6px; row-gap: 2px; width: 100%; text-align: left; padding: 10px; border: 0; border-radius: 8px;
+                        background: none; color: var(--ink-soft); font: inherit; font-size: 14px; cursor: pointer; }
+    .bell-list button:hover { background: rgba(76, 141, 255, 0.12); }
+    .bell-list .unread button { color: var(--ink); font-weight: 600; }
+    .bell-text, .bell-time { grid-column: 2; }
+    .bell-list .unread button::before { content: ""; grid-column: 1; grid-row: 1; align-self: center;
+                                        width: 7px; height: 7px; border-radius: 50%; background: var(--blue); }
+    .bell-time { font-size: 12px; font-weight: 400; color: var(--ink-soft); }
+    .bell-empty { padding: 12px; color: var(--ink-soft); font-size: 14px; }
+    .account { display: flex; align-items: center; gap: 10px; }
+    .verified { display: inline-block; margin-left: 6px; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+                background: rgba(76, 141, 255, 0.18); color: var(--tag); }
   </style>
 </head>
 
@@ -498,6 +563,17 @@
         <!-- Part 5: account area (auth.js shows it once Supabase is set up) -->
         <div class="account" hidden>
           <button type="button" class="btn-google when-signed-out" data-signin><svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Sign in</button>
+          <!-- Part 9: notifications -->
+          <div class="bell-wrap when-signed-in">
+            <button type="button" class="bell" aria-label="Notifications" aria-expanded="false">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5-6.71V3.5a2 2 0 0 0-4 0v.79A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg>
+              <span class="bell-count" hidden>0</span>
+            </button>
+            <div class="bell-panel" hidden>
+              <p class="bell-title">Notifications</p>
+              <ul class="bell-list"></ul>
+            </div>
+          </div>
           <details class="user-menu when-signed-in">
             <summary><img class="avatar" alt="" referrerpolicy="no-referrer" hidden><span class="avatar-initial" aria-hidden="true" hidden></span><span class="user-name"></span></summary>
             <div class="menu">
@@ -787,6 +863,38 @@
     </form>
   </dialog>
 
+  <!-- ================= CLAIM (Part 9) ================= -->
+  <dialog class="claim-dialog" aria-labelledby="claim-title">
+    <form method="dialog" class="profile-form" novalidate>
+      <h3 id="claim-title">Is the <span class="claim-item"></span> yours?</h3>
+      <p class="muted">Tell the finder something only the real owner would know: what's inside it, a scratch or sticker, a name on a card, the lock screen. They'll compare it with what they see. Don't share passwords, PINs or full card numbers.</p>
+      <div class="field">
+        <label for="claim-proof">Your answer <span class="hint">(10–500 characters)</span></label>
+        <textarea id="claim-proof" rows="4" maxlength="500" required></textarea>
+      </div>
+      <p class="form-error" role="alert"></p>
+      <div class="dialog-buttons">
+        <button type="button" class="btn-small" data-close>Cancel</button>
+        <button type="submit" class="btn btn-lost">Send to the finder</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ================= CHAT (Part 9) ================= -->
+  <dialog class="chat-dialog" aria-labelledby="chat-title">
+    <div class="chat-head">
+      <h3 class="chat-title" id="chat-title">Chat</h3>
+      <button type="button" class="btn-small" data-close>Close</button>
+    </div>
+    <p class="chat-tip">Meet in a busy public place, like a café or metro station, ideally in daylight. Never share bank details, OTPs or passwords. Find and Back never asks for money.</p>
+    <div class="chat-messages" aria-live="polite"></div>
+    <form class="chat-form">
+      <textarea rows="2" maxlength="1000" placeholder="Write a message… (Enter to send)" aria-label="Message"></textarea>
+      <button type="submit" class="btn btn-found">Send</button>
+    </form>
+    <p class="form-error" role="alert"></p>
+  </dialog>
+
   <!-- ================= FOOTER ================= -->
   <footer>
     <div class="wrap">
@@ -956,25 +1064,27 @@
     })();
   </script>
 
-  <!-- Our own scripts end in ?v=8. When you change one of them, raise the
+  <!-- Our own scripts end in ?v=11. When you change one of them, raise the
        number (v=7, v=8...) so browsers download the new copy instead of
        using an old one from their cache. -->
 
   <!-- Part 3: Leaflet map library, then our map code -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="map.js?v=8"></script>
+  <script src="map.js?v=11"></script>
 
   <!-- Part 4: Supabase library, your project settings, then the saving code -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
           integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
-  <script src="config.js?v=8"></script>
-  <script src="save.js?v=8"></script>
+  <script src="config.js?v=11"></script>
+  <script src="save.js?v=11"></script>
   <!-- Part 5: Google sign-in and "My reports" -->
-  <script src="auth.js?v=8"></script>
+  <script src="auth.js?v=11"></script>
+  <!-- Parts 8-9: matches, claims, chat and the notification bell -->
+  <script src="matches.js?v=11"></script>
 
   <!-- Part 2: photo preview and form handling -->
-  <script src="form.js?v=8"></script>
+  <script src="form.js?v=11"></script>
 
 </body>
 </html>
