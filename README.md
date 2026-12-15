@@ -8,6 +8,71 @@ A lost-and-found website where people upload photos of things they lost or found
 2. **AI finds matches:** photos and descriptions are compared with nearby reports from around the same time.
 3. **Prove it and get it back:** the owner answers a question only they would know, then both people arrange a safe handover.
 
+## Project overview
+
+### How the pieces fit together
+
+```
+ ┌──────────────────────┐        ┌─────────────────────────┐        ┌──────────────────────────┐
+ │  WEBSITE (browser)   │ <────> │  SUPABASE (backend)     │ <────> │  AI SERVICE (Python)     │
+ │  HTML, CSS, JS       │        │  Google sign-in         │        │  FastAPI web server      │
+ │  Report form         │        │  Postgres database      │        │  Google SigLIP 2 model   │
+ │  Leaflet map         │        │  + pgvector (AI search) │        │  Makes embeddings,       │
+ │  My reports, chat    │        │  Private photo storage  │        │  previews, match scores  │
+ └──────────────────────┘        │  Realtime chat          │        └──────────────────────────┘
+                                 └─────────────────────────┘
+```
+
+The journey of one item: **report it → photo saved → AI reads the photo → matches scored → owner claims → finder approves → private chat → item returned.**
+
+### What each file does
+
+| File / folder | What it is |
+|---|---|
+| `index.html` | The whole page: layout, styles (dark theme), forms, dialogs |
+| `form.js` | Report form: photo preview, checks every field before saving |
+| `map.js` | Map: place search with suggestions, pin drop, lost-area circle |
+| `config.js` | Public Supabase address and key (safe to share; the database rules protect the data) |
+| `save.js` | Shrinks the photo, strips GPS data, uploads it and saves the report |
+| `auth.js` | Google sign-in, profile editing, the "My reports" list |
+| `matches.js` | Match list, claiming, the finder's review, live chat, notification bell |
+| `ai/embed.py` | Runs SigLIP 2: turns photos and text into embeddings; Terminal test tool |
+| `ai/server.py` | The AI service the website calls after each report |
+| `ai/matching.py` | The match-scoring formula |
+| `supabase/*.sql` | Database tables and security rules, one script per part, run in order |
+| `Start website.command`, `ai/*.command` | Double-click helpers to set up and start everything on a Mac |
+
+### How the AI matching works
+
+1. **Embeddings.** Google's SigLIP 2 model turns every photo, and every written description, into a list of **768 numbers**. Things that look alike get similar numbers, even from different angles or in different light. Photos and text land in the same "space", so a description can be compared with a photo too.
+2. **Looks.** Two reports are compared by how close their numbers are (cosine similarity): photo vs photo, description vs photo and description vs description.
+3. **Score.** `score = 0.65 × looks + 0.25 × place + 0.10 × timing`. Place counts less as the distance grows (halves every 2 km) and timing counts less as the dates drift apart (halves every 10 days).
+4. **Filters first.** The database only scores sensible pairs: lost vs found, same category, within 30 km, found after it was lost, different people. Matches from 55% up are shown.
+
+### Results
+
+| Test | Result |
+|---|---|
+| 6 test photos (3 of an anime figure, 3 of a wallet) | **6 / 6** grouped correctly |
+| Average similarity, same item | **0.86** |
+| Average similarity, different items | **0.48** (no overlap with same-item scores) |
+| Real lost vs found blue wallet on the site | **98%** match (looks 0.97, place 1.00, timing 1.00) |
+| Speed on a MacBook (Apple chip) | about **0.4 s** per photo |
+
+### Privacy and safety built in
+
+- Photos are resized and stripped of hidden GPS location before upload.
+- Database rules (Row Level Security) mean nobody can read or change anyone else's reports.
+- Until the finder approves a claim, people only see a **pixelated preview** of a matched photo.
+- Emails are never shown; people talk through the private on-site chat.
+- Anti-spam limits per person; trusted accounts (e.g. a campus lost-property desk) get higher limits and a Verified badge.
+
+### Not in this repository (on purpose)
+
+- `ai/.env`, the Supabase **secret key** (kept only on the developer's computer)
+- `ai/.venv`, the 2 GB Python environment (recreated by `ai/setup.command`)
+- The test photos and the model files (downloaded by `ai/setup.command`)
+
 ## Run it
 
 The map needs the site to run on a small local server (OpenStreetMap blocks map tiles for pages opened straight from a file).
