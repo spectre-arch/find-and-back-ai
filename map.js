@@ -125,6 +125,9 @@ function setupMap(field) {
   //    accuracy = how many metres off the GPS might be (only from "Use my location")
   //    bounds   = the area of a searched place (a whole city, say) to fit in view
   function placePin(latlng, { zoom = true, accuracy = null, placeName = null, bounds = null } = {}) {
+    // The world repeats sideways on the map, so a tap can give a longitude
+    // like 200. The database only accepts -180 to 180, so bring it back.
+    latlng = L.latLng(latlng).wrap();
     if (!marker) {
       marker = L.marker(latlng, { icon: pinIcon, draggable: true, keyboard: true, title: "Chosen spot (drag to move)" }).addTo(map);
       marker.on("drag", () => circle && circle.setLatLng(marker.getLatLng()));

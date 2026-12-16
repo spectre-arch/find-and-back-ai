@@ -41,8 +41,15 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 
+from PIL import Image
+
 from embed import Embedder, MODEL_ID, open_photo
 import matching
+
+# Refuse "decompression bombs": small files that unpack into gigantic
+# images and use up all the memory. The website sends at most 1600 px
+# photos (2.6 million pixels), so 40 million is far more than enough.
+Image.MAX_IMAGE_PIXELS = 40_000_000
 
 # ---------------------------------------------------------------------
 # Settings (from ai/.env)
@@ -54,7 +61,9 @@ SECRET_KEY = os.environ.get("SUPABASE_SECRET_KEY", "")
 ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "http://localhost:8000").split(",") if o.strip()]
 EMBEDDING_SIZE = 768          # must match the database columns (vector(768))
 PHOTO_BUCKET = "report-photos"
-CATCH_UP_LIMIT = 50           # reports to process at start-up, at most
+CATCH_UP_LIMIT = 50           # reports to process in one catch-up round, at most
+POLL_SECONDS = 30             # how often to look for reports still waiting for the AI
+MAX_TRIES = 3                 # give up on a report (until restart) after this many failures
 # Testing only: let your own lost and found reports match each other
 # (normally matches are only between different people). Set in ai/.env.
 ALLOW_SELF_MATCH = os.environ.get("ALLOW_SELF_MATCH", "").strip().lower() in ("1", "true", "yes")
@@ -103,7 +112,12 @@ async def lifespan(app):
     print(f"AI ready on {state['embedder'].device.upper()}. Listening for the website on port 8001.")
     if ALLOW_SELF_MATCH:
         print("Test mode: your own lost and found reports can match each other (ALLOW_SELF_MATCH).")
-    catch_up = asyncio.create_task(embed_missing_reports())
+    state["busy"] = set()                 # report ids being processed right now
+    state["failures"] = {}                # report id -> how many times it failed
+    # Real visitors can't reach this service on YOUR Mac (their browser's
+    # "localhost" is their own computer), so we don't rely on the website
+    # calling us: we look for waiting reports every POLL_SECONDS.
+    catch_up = asyncio.create_task(keep_catching_up())
     yield
     catch_up.cancel()
     await state["http"].aclose()
@@ -297,6 +311,18 @@ async def rescore_everything():
 # The actual AI work for one report
 # ---------------------------------------------------------------------
 async def embed_report(report):
+    """Run the AI for one report, unless it's already being processed."""
+    busy = state.setdefault("busy", set())
+    if report["id"] in busy:
+        return {"has_photo": bool(report.get("photo_path")), "matches": 0, "seconds": 0, "skipped": True}
+    busy.add(report["id"])
+    try:
+        return await _embed_report(report)
+    finally:
+        busy.discard(report["id"])
+
+
+async def _embed_report(report):
     started = time.time()
     embedder = state["embedder"]
 
@@ -324,26 +350,43 @@ async def embed_report(report):
 
 
 async def embed_missing_reports():
-    """At start-up: process reports saved while this service was off."""
+    """Process open reports that haven't been through the AI yet
+    (saved while this service was off, or by visitors who can't reach it)."""
     try:
-        await add_missing_previews()
         res = await state["http"].get(
             f"{SUPABASE_URL}/rest/v1/reports",
-            params={"embedded_at": "is.null", "order": "created_at.asc", "limit": str(CATCH_UP_LIMIT),
+            params={"embedded_at": "is.null", "status": "eq.open", "order": "created_at.asc",
+                    "limit": str(CATCH_UP_LIMIT),
                     "select": "id,user_id,type,name,category,description,photo_path,embedded_at"},
             headers=service_headers())
         res.raise_for_status()
-        waiting = res.json()
+        failures = state.setdefault("failures", {})
+        waiting = [r for r in res.json() if failures.get(r["id"], 0) < MAX_TRIES]
         if waiting:
-            print(f"Catching up on {len(waiting)} report(s) saved while the AI was off...")
+            print(f"Processing {len(waiting)} report(s) waiting for the AI...")
         for report in waiting:
             try:
                 result = await embed_report(report)
-                print(f"  done: {report['name']} ({result['matches']} possible match(es), {result['seconds']} s)")
+                if not result.get("skipped"):
+                    print(f"  done: {report['name']} ({result['matches']} possible match(es), {result['seconds']} s)")
+                failures.pop(report["id"], None)
             except Exception as err:                 # keep going with the others
-                print(f"  skipped {report['id']}: {getattr(err, 'detail', err)}")
+                failures[report["id"]] = failures.get(report["id"], 0) + 1
+                print(f"  skipped {report['id']} (try {failures[report['id']]} of {MAX_TRIES}): "
+                      f"{getattr(err, 'detail', err)}")
     except Exception as err:
         print(f"Catch-up couldn't run: {getattr(err, 'detail', None) or repr(err)}")
+
+
+async def keep_catching_up():
+    """At start-up, then every POLL_SECONDS: handle reports still waiting."""
+    try:
+        await add_missing_previews()
+    except Exception as err:
+        print(f"Preview catch-up couldn't run: {getattr(err, 'detail', None) or repr(err)}")
+    while True:
+        await embed_missing_reports()
+        await asyncio.sleep(POLL_SECONDS)
 
 
 # ---------------------------------------------------------------------
@@ -377,6 +420,8 @@ async def embed_one(report_id: uuid.UUID, authorization: str = Header(default=""
 
     # 3. Run the AI and save the result
     result = await embed_report(report)
+    if result.get("skipped"):
+        return {"status": "already running"}
     print(f"Embedded: {report['name']} ({'photo + text' if result['has_photo'] else 'text only'}, "
           f"{result['matches']} possible match(es), {result['seconds']} s)")
     return {"status": "done", **result}

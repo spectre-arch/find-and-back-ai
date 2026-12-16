@@ -122,10 +122,17 @@
 
   // Runs once when the page loads (INITIAL_SESSION), and again on every
   // sign-in or sign-out. Supabase remembers you between visits.
+  // It also fires every hour when the sign-in token is renewed, and when
+  // you come back to the tab. Only redraw when the person actually changes.
+  let shownUserId;   // undefined = nothing shown yet
   db.auth.onAuthStateChange((event, session) => {
+    const user = session ? session.user : null;
+    const id = user ? user.id : null;
+    if (id === shownUserId) return;
+    shownUserId = id;
     // Supabase recommends not calling it again from inside this callback,
     // so do the work right after.
-    setTimeout(() => showUser(session ? session.user : null), 0);
+    setTimeout(() => showUser(user), 0);
   });
 
   // -------------------------------------------------------------------

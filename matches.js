@@ -240,6 +240,9 @@
       .select("id, sender_id, sender_role, body, created_at")
       .eq("match_id", m.match_id)
       .order("created_at");
+    // Closed (or switched to another chat) while loading? Then stop here,
+    // otherwise we'd open a live connection nobody ever closes.
+    if (chatMatch !== m) return;
     if (error) { chatError.textContent = "Couldn't load the chat."; return; }
     if (data.length === 0) chatList.appendChild(el("p", "chat-empty", "Say hello and suggest a time and a busy public place to meet."));
     data.forEach(addMessage);
@@ -355,7 +358,14 @@
     me = user;
     refreshBell();
     clearInterval(bellTimer);
-    bellTimer = setInterval(() => { refreshBell(); if (reloadReports && !chatMatch) reloadReports(); }, 30000);
+    bellTimer = setInterval(() => {
+      if (document.hidden) return;   // tab in the background: don't use data for nothing
+      refreshBell();
+      // Redrawing the list replaces its buttons, so wait while a window
+      // (claim, chat, profile) is open or the person is busy with a match.
+      const busy = document.querySelector("dialog[open]") || document.activeElement?.closest?.(".match-list");
+      if (reloadReports && !busy) reloadReports();
+    }, 30000);
   };
   window.stopBell = function () {
     me = null;

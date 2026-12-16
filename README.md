@@ -36,6 +36,7 @@ The journey of one item: **report it → photo saved → AI reads the photo → 
 | `save.js` | Shrinks the photo, strips GPS data, uploads it and saves the report |
 | `auth.js` | Google sign-in, profile editing, the "My reports" list |
 | `matches.js` | Match list, claiming, the finder's review, live chat, notification bell |
+| `stats.js` | The live "Reunited with their owners" counter on the home page |
 | `ai/embed.py` | Runs SigLIP 2: turns photos and text into embeddings; Terminal test tool |
 | `ai/server.py` | The AI service the website calls after each report |
 | `ai/matching.py` | The match-scoring formula |
@@ -127,7 +128,7 @@ The site is being built part by part:
 - [x] **Part 7:** AI service connected to the site (FastAPI, `ai/server.py`): embeddings saved automatically after each report
 - [x] **Part 8:** Matching by category, distance, date and image similarity (pgvector + `ai/matching.py`): first real match scored 98%
 - [x] **Part 9:** Owner verification (claims), private chat with owner/finder sides, notification bell, pixelated privacy previews, adjustable limits and trusted accounts
-- [ ] **Part 10:** Deploy
+- [ ] **Part 10:** Deploy. Done so far: code-review fixes (`supabase/part10-hardening.sql`: upload limits, chat closes after return; AI service checks for waiting reports every 30 s; safer image handling) and the live **Reunited** counter on the home page (`stats.js`, `supabase/part10b-reunited.sql`)
 
 ## Tech stack
 
@@ -183,6 +184,11 @@ Anti-spam limits are **per person** and live in the **`app_settings`** table (Su
 For an organisation such as a campus or mall lost-and-found desk: Table Editor → **profiles** → find their account → tick **`is_trusted`** and set **`trusted_label`** (e.g. "Campus Security Desk"). Trusted accounts use the `trusted_…` limits (500 / 100 / 300), and people matched with them see **"✓ Verified: Campus Security Desk"**. Nobody can mark themselves as trusted. Run `supabase/part9b-trusted.sql` after `part9-claims.sql`, then `supabase/part9c-chat-sides.sql` (records whether each chat message came from the owner or the finder).
 
 Email notifications come with Part 10 (they need a sending service and a domain).
+
+## Part 10 so far
+
+1. Run `supabase/part10-hardening.sql`, then `supabase/part10b-reunited.sql` in the SQL Editor.
+2. **Reunited counter:** the home page shows how many lost items have been handed back through the site (an accepted claim, then "I got it back / Handed it back"). Visitors only ever get the total from the database (`reunited_count()`), never any names, items or places. It refreshes every minute.
 
 ## Map services
 

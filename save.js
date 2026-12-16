@@ -98,7 +98,7 @@ async function saveReport(report) {
     lat: report.location.lat,
     lng: report.location.lng,
     radius_m: report.location.radius,
-    place: report.location.place,
+    place: (report.location.place || "").slice(0, 300),   // the database allows 300 characters
     photo_path: photoPath
   });
   // Note: no .select() after insert. The security rules don't let the
@@ -109,6 +109,8 @@ async function saveReport(report) {
     // 42501 = the security rules said no. For a signed-in person that means
     // the daily report limit (set in the app_settings table) has been reached.
     if (error.code === "42501") throw new Error("You've reached today's report limit. Please try again tomorrow.");
+    // 23514 = a database check failed (e.g. something too long, or a bad email)
+    if (error.code === "23514") throw new Error("Some of the details weren't accepted. Check the email address and keep the text shorter, then try again.");
     throw new Error("Your report couldn't be saved. Please try again in a moment.");
   }
   // 3. Ask the AI service (Part 7) to process the report. We don't wait for
@@ -120,6 +122,14 @@ async function saveReport(report) {
 
 function notifyAI(reportId, token) {
   if (typeof AI_SERVICE_URL !== "string" || !AI_SERVICE_URL) return;
+  // "localhost" means the visitor's OWN computer. If the AI runs on
+  // localhost but this page doesn't, the visitor can't reach it (and some
+  // browsers would ask them about "local network access"), so skip it:
+  // the AI service checks for new reports by itself every 30 seconds.
+  const isLocal = host => ["localhost", "127.0.0.1", "[::1]"].includes(host);
+  try {
+    if (isLocal(new URL(AI_SERVICE_URL).hostname) && !isLocal(location.hostname)) return;
+  } catch { return; }
   fetch(`${AI_SERVICE_URL}/reports/${reportId}/embed`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` }
