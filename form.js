@@ -240,7 +240,8 @@ function showSummary(form, report, photoUrl, saved) {
     <h3></h3>
     <p class="saved-note"></p>
     <div class="summary"><dl></dl></div>
-    <button type="button" class="btn ${report.type === "lost" ? "btn-lost" : "btn-found"}">Report another item</button>`;
+    <button type="button" class="btn ${report.type === "lost" ? "btn-lost" : "btn-found"}">Report another item</button>
+    ${saved ? '<a class="see-reports" href="my-reports.html">See it in My reports →</a>' : ""}`;
   card.querySelector("h3").textContent = title;
   card.querySelector(".saved-note").textContent = saved
     ? `Saved. Your reference is ${saved.id.slice(0, 8).toUpperCase()}. Keep it in case you need to contact us about this report.`
@@ -370,3 +371,10 @@ document.querySelectorAll("[data-open-tab]").forEach(button => {
     document.getElementById(button.dataset.openTab).checked = true;
   });
 });
+
+// Coming from the My reports page with index.html?tab=lost (or found):
+// open that tab straight away.
+const tabFromLink = new URLSearchParams(location.search).get("tab");
+if (tabFromLink === "lost" || tabFromLink === "found") {
+  document.getElementById("tab-" + tabFromLink).checked = true;
+}

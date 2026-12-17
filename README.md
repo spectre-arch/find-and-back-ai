@@ -29,7 +29,10 @@ The journey of one item: **report it → photo saved → AI reads the photo → 
 
 | File / folder | What it is |
 |---|---|
-| `index.html` | The whole page: layout, styles (dark theme), forms, dialogs |
+| `index.html` | The home page: hero with the Reunited counter, how it works, the report forms and map |
+| `my-reports.html` | The My reports page: your reports, their matches, claims and chats |
+| `styles.css` | All the styles (dark theme), shared by both pages |
+| `bg.js` | The animated background (pixel edges and radar), shared by both pages |
 | `form.js` | Report form: photo preview, checks every field before saving |
 | `map.js` | Map: place search with suggestions, pin drop, lost-area circle |
 | `config.js` | Public Supabase address and key (safe to share; the database rules protect the data) |

@@ -327,7 +327,10 @@
       b.append(el("span", "bell-text", n.message), el("span", "bell-time", timeAgo(n.created_at)));
       b.addEventListener("click", () => {
         bellPanel.hidden = true;
-        document.getElementById("my-reports").scrollIntoView({ behavior: "smooth" });
+        // Notifications are about your reports: show them on the My reports page
+        const list = document.getElementById("my-reports");
+        if (list) list.scrollIntoView({ behavior: "smooth" });
+        else location.href = "my-reports.html";
       });
       li.appendChild(b);
       bellList.appendChild(li);

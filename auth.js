@@ -27,8 +27,9 @@
   const nameEl     = account.querySelector(".user-name");
   const avatarEl   = account.querySelector(".avatar");
   const initialEl  = account.querySelector(".avatar-initial");
-  const myReports  = document.getElementById("my-reports");
-  const listEl     = myReports.querySelector(".report-list");
+  // "My reports" lives on its own page (my-reports.html). On the home page
+  // there is no list, so listEl is null and loadMyReports does nothing.
+  const listEl     = document.querySelector("#my-reports .report-list");
   const AFTER_SIGNIN = "fab:after-signin";   // remembers where to scroll after coming back from Google
 
   body.classList.add("accounts-on");
@@ -89,11 +90,11 @@
   function showUser(user) {
     body.classList.toggle("signed-in", Boolean(user));
     body.classList.toggle("signed-out", !user);
-    myReports.hidden = !user;
     window.currentUserEmail = user ? user.email || "" : "";   // form.js uses this after "Report another item"
 
     if (!user) {
-      listEl.innerHTML = ""; currentUser = null; profile = null;
+      if (listEl) listEl.innerHTML = "";
+      currentUser = null; profile = null;
       if (window.stopBell) window.stopBell();
       return;
     }
@@ -113,10 +114,11 @@
 
     loadMyReports();
 
-    // Just came back from Google? Jump to the report form.
+    // Just came back from Google? On the home page, jump to the report form.
     if (sessionStorage.getItem(AFTER_SIGNIN)) {
       sessionStorage.removeItem(AFTER_SIGNIN);
-      setTimeout(() => document.getElementById("report").scrollIntoView({ behavior: "smooth" }), 300);
+      const form = document.getElementById("report");
+      if (form) setTimeout(() => form.scrollIntoView({ behavior: "smooth" }), 300);
     }
   }
 
@@ -243,6 +245,7 @@
   const niceDate = d => new Date(d + "T00:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
   async function loadMyReports() {
+    if (!listEl) return;   // not on the My reports page
     listEl.innerHTML = '<p class="muted">Loading your reports…</p>';
 
     // The database rules only ever return YOUR reports, so no filter is needed
