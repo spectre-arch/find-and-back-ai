@@ -593,3 +593,36 @@ body.accounts-on:not(.signed-in):not(.signed-out) .when-signed-in { display: non
 .page-actions .btn { padding: 12px 22px; font-size: 15px; }
 .nav-links a[aria-current="page"] { color: var(--ink); }
 .see-reports { display: inline-block; margin-left: 16px; color: var(--blue); font-weight: 600; }
+
+/* =========================================================
+   17. PHONE FIXES (found by testing at iPhone size)
+   ========================================================= */
+/* Keep the top bar (and its menus) above the page below it, so the
+   user menu and the bell panel can always be tapped. */
+.nav { position: relative; z-index: 50; }
+/* Every page block is its own layer (z-index 1), so the block holding the
+   top bar goes one higher, or the next block would cover its dropdowns. */
+body > .wrap.top-bar { z-index: 3; }
+/* Status pills never break in the middle ("AI / ready") */
+.status, .ai-status { white-space: nowrap; }
+
+@media (max-width: 600px) {
+  /* iPhones zoom into any text box smaller than 16px when you tap it */
+  input:not([type="radio"]):not([type="checkbox"]):not([type="range"]),
+  select, textarea { font-size: 16px !important; }
+
+  /* Bell panel: fill the width of the screen instead of hanging off the left */
+  .bell-panel { position: fixed; left: 12px; right: 12px; top: 74px; width: auto; }
+  .bell-list { max-height: 60vh; }
+
+  /* Report cards: photo and text side by side, the button on its own row */
+  .report-card { gap: 14px; padding: 12px; }
+  .report-card .thumb { width: 64px; height: 64px; }
+  .report-card > .btn-small { flex-basis: 100%; padding-top: 11px; padding-bottom: 11px; }
+  .match-row { padding: 10px 8px; gap: 10px; }
+  .match-actions > * { flex: 1 1 auto; text-align: center; }
+
+  /* Bigger tap area for "Back to home" */
+  .page-head { padding-top: 40px; }
+  .page-head .back { padding: 10px 0; margin-bottom: 8px; }
+}
