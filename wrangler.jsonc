@@ -1,0 +1,11 @@
+// Cloudflare settings for putting the website online (Part 10).
+// Cloudflare runs the build command, which copies only the website files
+// (*.html, *.js, *.css) into public/, then serves that folder for free.
+// The ai/ and supabase/ folders are never put online.
+{
+  "name": "findandback",
+  "compatibility_date": "2026-12-20",
+  "assets": {
+    "directory": "./public"
+  }
+}

@@ -13,3 +13,6 @@ ai/test-results.txt
 
 # Part 7: private AI settings (contains the Supabase SECRET key)
 ai/.env
+
+# Built by Cloudflare from the website files (see wrangler.jsonc)
+public/
