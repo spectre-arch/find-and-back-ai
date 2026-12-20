@@ -3,7 +3,7 @@
 // (*.html, *.js, *.css) into public/, then serves that folder for free.
 // The ai/ and supabase/ folders are never put online.
 {
-  "name": "findandback",
+  "name": "find-and-back-ai",
   "compatibility_date": "2026-12-20",
   "assets": {
     "directory": "./public"

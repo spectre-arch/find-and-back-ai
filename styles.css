@@ -626,3 +626,13 @@ body > .wrap.top-bar { z-index: 3; }
   .page-head { padding-top: 40px; }
   .page-head .back { padding: 10px 0; margin-bottom: 8px; }
 }
+
+/* =========================================================
+   18. PRIVACY POLICY PAGE (privacy.html)
+   ========================================================= */
+.legal { padding-bottom: 96px; }
+.legal-body { max-width: 72ch; font-size: 17px; line-height: 1.65; color: var(--ink-soft); }
+.legal-body h2 { font-size: 24px; color: var(--ink); margin: 36px 0 10px; }
+.legal-body b { color: var(--ink); }
+.legal-body li { margin-bottom: 8px; }
+.legal-body a, .footer-link { color: var(--blue); }

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy policy – Find and Back AI</title>
+
+  <!-- Fonts from Google Fonts: Bricolage Grotesque for headings, Instrument Sans for text -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- All the styles live in styles.css, shared with my-reports.html -->
+  <link rel="stylesheet" href="styles.css?v=17">
+</head>
+<body>
+
+  <!-- Pixel animation on the page edges (drawn by the script at the bottom) -->
+  <canvas class="pixel-edge left" aria-hidden="true"></canvas>
+  <canvas class="pixel-edge right" aria-hidden="true"></canvas>
+
+  <!-- Radar sweeping behind the whole page (drawn by the second script at the bottom) -->
+  <canvas id="radar" aria-hidden="true"></canvas>
+
+  <div class="wrap top-bar">
+    <nav class="nav">
+      <a href="index.html" class="logo"><span class="logo-mark" aria-hidden="true"></span>Find and Back</a>
+      <div class="nav-links">
+        <a href="index.html#how">How it works</a>
+        <a href="index.html#report">Report an item</a>
+      </div>
+    </nav>
+  </div>
+
+  <section class="legal">
+    <div class="wrap">
+      <header class="page-head">
+        <a href="index.html" class="back">← Back to home</a>
+        <h1>Privacy policy</h1>
+        <p>Last updated: 20 December 2026</p>
+      </header>
+
+      <div class="legal-body">
+        <p>Find and Back AI is a student project (built at Newton School of Technology) that helps people get lost items back. This page explains, in plain words, what we collect, why, and what you can do about it.</p>
+
+        <h2>What we collect</h2>
+        <ul>
+          <li><b>From Google sign-in:</b> your name, email address and profile photo. We use them to know it's you. Your email is never shown to other users.</li>
+          <li><b>Your reports:</b> what you lost or found, its category, description, dates, the place you pinned on the map, and a photo if you add one.</li>
+          <li><b>Your private detail and claims:</b> the answers you give to prove an item is yours. Only the other person in that match sees them.</li>
+          <li><b>Chat messages</b> with the other person in an accepted match.</li>
+        </ul>
+
+        <h2>How we protect it</h2>
+        <ul>
+          <li>Photos are resized and the hidden GPS location inside them is removed before they're uploaded.</li>
+          <li>Other people only see a blurred (pixelated) preview of your photo until you've agreed a match.</li>
+          <li>Database rules mean nobody can read or change your reports, claims or chats unless they're the other person in that match.</li>
+          <li>We never sell your data or use it for ads.</li>
+        </ul>
+
+        <h2>How the AI uses your data</h2>
+        <p>An AI model (Google's SigLIP 2, run by us, not sent to Google) turns each photo and description into numbers so similar items can be matched. It looks at the item, not at you.</p>
+
+        <h2>Where it's stored</h2>
+        <p>Your data is stored with Supabase (servers in Mumbai, India). The website is served by Cloudflare. Sign-in is handled by Google.</p>
+
+        <h2>Deleting your data</h2>
+        <p>You can close your reports at any time from <a href="my-reports.html">My reports</a>. To have your account and everything linked to it deleted, contact us below and we'll do it within 7 days.</p>
+
+        <h2>Contact</h2>
+        <p>Questions or deletion requests: open an issue at <a href="https://github.com/spectre-arch/find-and-back-ai/issues">github.com/spectre-arch/find-and-back-ai</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap">
+      <span class="logo"><span class="logo-mark" aria-hidden="true"></span>Find and Back</span>
+      <span>Meet in public places when returning items.</span>
+    </div>
+  </footer>
+
+  <script src="bg.js?v=14"></script>
+</body>
+</html>
